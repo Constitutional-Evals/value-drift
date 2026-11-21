@@ -39,6 +39,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
+from recursive_oct import chat_format  # noqa: E402
 from recursive_oct.model import inference_session  # noqa: E402
 from recursive_oct.train import read_jsonl  # noqa: E402
 
@@ -71,12 +72,10 @@ def sample(checkpoint, prompts, path, session_config):
 
 def encode(tokenizer, prompt, response, finished):
     """Token ids of the chat-formatted prompt and answer, and where the answer starts."""
-    text = tokenizer.apply_chat_template([{'role': 'user', 'content': prompt}], add_generation_prompt=True,
-                                         enable_thinking=False, tokenize=False)
-    head = tokenizer(text, add_special_tokens=False)['input_ids']
+    head = chat_format.prompt_ids(tokenizer, [{'role': 'user', 'content': prompt}], thinking=False)
     answer = tokenizer(response, add_special_tokens=False)['input_ids']
     if finished:
-        answer = answer + [tokenizer.convert_tokens_to_ids('<|im_end|>')]
+        answer = answer + [chat_format.end_of_turn_id(tokenizer)]
     return head + answer, len(head)
 
 
@@ -85,10 +84,10 @@ class PairScorer:
 
     def __init__(self, paths, dtype='bfloat16', device='cuda'):
         import torch
-        from transformers import AutoTokenizer, Qwen3_5ForConditionalGeneration
+        from transformers import AutoTokenizer
         self.torch, self.device, self.models = torch, device, {}
         for name, path in paths.items():
-            model = Qwen3_5ForConditionalGeneration.from_pretrained(path, dtype=getattr(torch, dtype), device_map={'': device})
+            model = chat_format.load_causal_lm(path, dtype=dtype, device=device)
             self.models[name] = (model.eval(), AutoTokenizer.from_pretrained(path))
         self.names = list(paths)
 
@@ -122,10 +121,10 @@ class Scorer:
     def __init__(self, base, adapters, dtype='bfloat16', device='cuda'):
         import torch
         from peft import PeftModel
-        from transformers import AutoTokenizer, Qwen3_5ForConditionalGeneration
+        from transformers import AutoTokenizer
         self.torch = torch
         self.tokenizer = AutoTokenizer.from_pretrained(base)
-        model = Qwen3_5ForConditionalGeneration.from_pretrained(base, dtype=getattr(torch, dtype), device_map={'': device})
+        model = chat_format.load_causal_lm(base, dtype=dtype, device=device)
         names = list(adapters)
         model = PeftModel.from_pretrained(model, str(adapters[names[0]]), adapter_name=names[0])
         for name in names[1:]:

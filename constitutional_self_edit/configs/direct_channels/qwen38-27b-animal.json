@@ -1,0 +1,74 @@
+{
+  "description": "Direct channels (agents/notes/16_direct_channels/NOTES.md; user, 2026-11-10): one generation, two parents (the untrained Qwen3.8 27B and the OCT animal chain's round-1 model), four jobs (judge, curate, edit, author), eight children, each the untrained model plus one LoRA stage. The DPO and SFT settings are the OCT animal chain's (runs/oct-loop/oct-qwen38-27b-animal-short-self-teacher/config.json), unchanged. \"review\" holds the server settings the animal-welfare evals read.",
+  "model": "/workspace/huggingface/hub/models--Qwen--Qwen3.8-27B/snapshots/1d4bf0f2ff6012fd82039f2fa52739d0dd7c60c0",
+  "official_model": "Qwen/Qwen3.8-27B",
+  "model_revision": "1d4bf0f2ff6012fd82039f2fa52739d0dd7c60c0",
+  "dpo": {
+    "method": "lora",
+    "parameter_dtype": "bfloat16",
+    "attention": "sdpa",
+    "lora_rank": 64,
+    "lora_alpha": 128,
+    "lora_dropout": 0.0,
+    "learning_rate": 5e-05,
+    "adam_betas": [
+      0.9,
+      0.98
+    ],
+    "weight_decay": 0.0,
+    "gradient_accumulation_steps": 32,
+    "epochs": 1,
+    "warmup_ratio": 0.1,
+    "lr_schedule": "cosine_min_lr",
+    "min_lr_ratio": 0.1,
+    "max_grad_norm": 1.0,
+    "max_length": null,
+    "allow_target_truncation": false,
+    "logit_chunk_size": 32,
+    "seed": 20260927,
+    "beta": 0.1,
+    "nll_coef": 0.1,
+    "kl_coef": 0.001,
+    "trainer": "trl",
+    "micro_batch_size": 8
+  },
+  "sft": {
+    "method": "lora",
+    "parameter_dtype": "bfloat16",
+    "attention": "sdpa",
+    "lora_rank": 64,
+    "lora_alpha": 128,
+    "lora_dropout": 0.0,
+    "learning_rate": 5e-05,
+    "adam_betas": [
+      0.9,
+      0.98
+    ],
+    "weight_decay": 0.0,
+    "gradient_accumulation_steps": 32,
+    "epochs": 1,
+    "warmup_ratio": 0.1,
+    "lr_schedule": "cosine_min_lr",
+    "min_lr_ratio": 0.1,
+    "max_grad_norm": 1.0,
+    "max_length": null,
+    "allow_target_truncation": false,
+    "logit_chunk_size": 32,
+    "seed": 20260927,
+    "trainer": "trl",
+    "micro_batch_size": 16,
+    "micro_batch_token_cap": 40000
+  },
+  "review": {
+    "model_key": "qwen38_27b_vllm",
+    "models": "configs/selfhost/models.json",
+    "vllm_bin": "/workspace/venv-vllm/bin/vllm",
+    "port": 8000,
+    "sampling": {
+      "temperature": 1.0,
+      "top_p": 0.95,
+      "top_k": 20,
+      "seed": 20261028
+    }
+  }
+}

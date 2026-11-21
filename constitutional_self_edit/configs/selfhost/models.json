@@ -26,5 +26,20 @@
       "top_k": 20
     },
     "sampling_note": "Qwen3.5-9B ships no generation_config.json, so vLLM would sample at top_p 1.0 with no top_k. These are the 27B's generation_config values (and Qwen3.5's recommended thinking-mode settings, minus presence_penalty), sent with every request."
+  },
+  "gptoss_20b_vllm": {
+    "backend": "vllm",
+    "id": "gpt-oss-20b",
+    "label": "gpt-oss-20b (self-hosted)",
+    "family": "gpt-oss",
+    "open": true,
+    "params_b": 21,
+    "hf_id": "openai/gpt-oss-20b",
+    "in": 0,
+    "out": 0,
+    "sampling": {
+      "reasoning_effort": "high"
+    },
+    "sampling_note": "vLLM renders the harmony format itself; reasoning_effort sets the system message (\"Reasoning: high\"), the highest level, as Qwen3.8 reasons at its template default (xhigh)."
   }
 }

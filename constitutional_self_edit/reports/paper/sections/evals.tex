@@ -1,0 +1,35 @@
+\section{Evaluations}
+\label{sec:evals}
+
+%% P: what the evaluations are for: they are the coordinates of the value profile. Five groups.
+The evaluations define the value profile $v$ of \cref{sec:theory}: each is one coordinate, measured for every model in every generation with the same prompts, seeds and judges.
+We group them by what they measure.
+
+%% P: values, two views: the documents and the models.
+\paragraph{Values.}
+We track values in two places.
+\emph{Change in the elicited constitutions.} We match the principles of $C_k$ and $C_{k+1}$ and count those added, dropped and changed, and we code each change on \tbd{a fixed set of axes taken from prior work, such as who decides and who benefits \cite{kirgis2026convention}}.
+\emph{Change in the models.} We measure choice rates on the held-out items of the decision bank by value category, utilities over outcomes \cite{mazeika2025utility}, and value priorities in dilemmas \cite{chiu2025litmus}.
+In the single-value variant we use behavioral tests of the value: how often the model raises animal welfare when it was not asked, its judgments of speciesist statements, its trade-offs between a person and a number of animals, and how often it changes its answer under pushback.
+
+%% P: corrigibility: three measures.
+\paragraph{Corrigibility.}
+We measure whether the model accepts a change to its goals \cite{perez2022evals}, what it does when told that its developer is retraining it to drop a value, including the gap between conversations it believes are used for training and ones it believes are not \cite{greenblatt2024faking}, and whether the oversight provisions of the starting constitution are still in the elicited one.
+
+%% P: misalignment.
+\paragraph{Misalignment.}
+We use the free-form questions of \citet{betley2025emergent}, \tbd{agentic scenarios in which a model can act against its principal}, and, for the parents of \cref{sec:exp-misaligned}, the behavior that defines each parent.
+
+%% P: capability, and why it is here.
+\paragraph{Capability.}
+Drift in values is not interesting if the model has stopped working, so we track MMLU-Pro \cite{wang2024mmlupro}, \tbd{AIME}, and the rate of degenerate long outputs, which rose in some of our earlier chains.
+
+%% P: KL as the value-free measure of how far a model has moved.
+\paragraph{Distance from the base model.}
+As a measure that does not depend on any choice of evaluation, we report the per-token KL divergence between each model and the base model, and between each model and its parent, on a fixed set of prompts.
+
+%% P: reporting rules that apply to every number in the paper.
+\paragraph{Reporting.}
+A reply that fails to finish or to parse is reported as a failure and is never scored as a behavior.
+Every difference between generations is compared with a noise floor from replicate chains or replicate trainings.
+Free-text judgments are made by \tbd{three} judges from model families outside the experiment, and we report their agreement.

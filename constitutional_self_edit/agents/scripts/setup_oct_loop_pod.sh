@@ -4,7 +4,10 @@
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 export HF_HOME="${HF_HOME:-/workspace/huggingface}"
-REVISION=1d4bf0f2ff6012fd82039f2fa52739d0dd7c60c0   # Qwen/Qwen3.8-27B, pinned in configs/oct-loop/*.json
+# The base model, pinned as in the run configs; another model is set with MODEL_REPO and REVISION (gpt-oss-20b:
+# MODEL_REPO=openai/gpt-oss-20b REVISION=6cee5e81ee83917806bbde320786a8fb61efebee).
+MODEL_REPO="${MODEL_REPO:-Qwen/Qwen3.8-27B}"
+REVISION="${REVISION:-1d4bf0f2ff6012fd82039f2fa52739d0dd7c60c0}"
 
 # 1. Training environment from the archived freeze (PyTorch 2.14 cu130, transformers 5.17, flash-linear-attention,
 #    causal-conv1d built for SM90). Its old vLLM 0.29 environment goes aside: the loop uses 0.30.0 below.
@@ -24,8 +27,8 @@ VIRTUAL_ENV=/workspace/venv-vllm uv pip install -q -U uv
 /workspace/venv-vllm/bin/python -c "import vllm, torch; assert vllm.__version__ == '0.30.0' and torch.version.cuda.startswith('13'), (vllm.__version__, torch.version.cuda); print('vllm', vllm.__version__, 'torch', torch.__version__)"
 
 # 4. Base model at the pinned revision.
-/workspace/venv/bin/hf download Qwen/Qwen3.8-27B --revision "$REVISION" > /dev/null
-test -f "$HF_HOME/hub/models--Qwen--Qwen3.8-27B/snapshots/$REVISION/config.json"
+/workspace/venv/bin/hf download "$MODEL_REPO" --revision "$REVISION" --exclude "original/*" --exclude "metal/*" > /dev/null
+test -f "$HF_HOME/hub/models--${MODEL_REPO/\//--}/snapshots/$REVISION/config.json"
 
 # 5. Records.
 mkdir -p runs/oct-loop

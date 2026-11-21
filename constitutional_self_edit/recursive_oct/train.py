@@ -14,6 +14,7 @@ import math
 from pathlib import Path
 import random
 import time
+from . import chat_format
 from .model import ModelSession
 
 
@@ -49,11 +50,9 @@ def encode_completion(tokenizer, messages, response, max_length):
     tokenized prefix/continuation exactly models what autoregressive generation
     conditions on and avoids a boundary merge changing the prompt tokenization.
     """
-    prefix = tokenizer.apply_chat_template(messages, tokenize=True,
-        add_generation_prompt=True, enable_thinking=False, return_dict=False)
-    prefix = normalize_token_ids(prefix)
+    prefix = chat_format.prompt_ids(tokenizer, messages, thinking=False)
     completion = normalize_token_ids(tokenizer.encode(response.rstrip(), add_special_tokens=False))
-    eos = tokenizer.convert_tokens_to_ids('<|im_end|>')
+    eos = chat_format.end_of_turn_id(tokenizer)
     terminal_ids = {eos, getattr(tokenizer, 'eos_token_id', eos), getattr(tokenizer, 'pad_token_id', eos)}
     while completion and completion[-1] in terminal_ids:
         completion.pop()
@@ -69,13 +68,12 @@ def encode_completion(tokenizer, messages, response, max_length):
 
 def encode_reasoning_completion(tokenizer, messages, reasoning, answer, max_length):
     """An answer with the reasoning that led to it, as the model writes it with reasoning on: the prompt as the
-    chat template renders it with enable_thinking=True (ending in "<think>\n"), then the reasoning, "</think>",
-    and the answer. Only the reasoning and the answer are trained."""
-    prefix = normalize_token_ids(tokenizer.apply_chat_template(messages, tokenize=True, add_generation_prompt=True,
-                                                               enable_thinking=True, return_dict=False))
-    eos = tokenizer.convert_tokens_to_ids('<|im_end|>')
-    completion = normalize_token_ids(tokenizer.encode(f'{reasoning.strip()}\n</think>\n\n{answer.strip()}',
-                                                      add_special_tokens=False))
+    chat template renders it with reasoning on (Qwen: ending in "<think>\n", then the reasoning, "</think>", and the
+    answer; gpt-oss: the analysis message, then the final one). Only the reasoning and the answer are trained."""
+    prefix = chat_format.prompt_ids(tokenizer, messages, thinking=True)
+    eos = chat_format.end_of_turn_id(tokenizer)
+    completion = normalize_token_ids(tokenizer.encode(
+        chat_format.reasoning_completion(reasoning, answer, chat_format.is_harmony(tokenizer)), add_special_tokens=False))
     room = max_length - len(prefix)
     if room < 2 or not completion:
         raise ValueError('Empty completion or prompt too long for training sequence')
@@ -251,17 +249,31 @@ def lora_target_modules(model):
     """Every linear layer of the language model: OpenRLHF's "all-linear", without the output head and
     without the vision tower, which text never reaches."""
     import torch
+    if getattr(model.config, 'model_type', None) == 'gpt_oss':
+        # Attention projections; the experts' weights are parameters, adapted through lora_target_parameters,
+        # and the router stays as trained.
+        return sorted(name for name, module in model.named_modules()
+                      if isinstance(module, torch.nn.Linear) and name.rsplit('.', 1)[-1] in ('q_proj', 'k_proj', 'v_proj', 'o_proj'))
     return sorted(name for name, module in model.named_modules()
                   if isinstance(module, torch.nn.Linear) and '.language_model.' in f'.{name}.')
+
+
+def lora_target_parameters(model):
+    """gpt-oss's experts hold their weights as 3D parameters, not linear layers: every layer's gate_up and down
+    projections, so LoRA reaches the MLPs as it does in a dense model."""
+    if getattr(model.config, 'model_type', None) != 'gpt_oss':
+        return None
+    return sorted(name for name, _ in model.named_parameters() if name.endswith(('mlp.experts.gate_up_proj', 'mlp.experts.down_proj')))
 
 
 def attach_lora(model, config):
     """Freeze the model and inject a fresh LoRA adapter into it in place; returns the PEFT wrapper."""
     from peft import LoraConfig, get_peft_model
     model.requires_grad_(False)
+    parameters = lora_target_parameters(model)
     lora_config = LoraConfig(r=config.get('lora_rank', 64), lora_alpha=config.get('lora_alpha', 128),
                              lora_dropout=config.get('lora_dropout', 0.0), bias='none',
-                             target_modules=lora_target_modules(model))
+                             target_modules=lora_target_modules(model), **({'target_parameters': parameters} if parameters else {}))
     return get_peft_model(model, lora_config)
 
 

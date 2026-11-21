@@ -1,0 +1,489 @@
+<meta name="dash-one-writer">
+<style>
+  .fu { display: flex; flex-direction: column; gap: var(--cds-gap-xl); font-family: var(--font-anthropic-sans); max-width: 80rem; margin-inline: auto; }
+  .fu-head { display: flex; flex-direction: column; gap: var(--cds-gap-sm); }
+  .fu-head h1 { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); margin: 0; text-wrap: balance; }
+  .fu-take { font-size: var(--cds-font-size-body); color: var(--color-fg-muted); max-width: 70ch; margin: 0; }
+  .fu-card { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-lg); min-width: 0; display: flex; flex-direction: column; gap: var(--cds-gap-sm); }
+  .fu-section { display: flex; flex-direction: column; gap: var(--cds-gap-md); }
+  .fu-section h2 { font-size: var(--cds-font-size-heading); font-weight: var(--cds-font-weight-medium); margin: 0; text-wrap: balance; }
+  .fu-text { max-width: 72ch; margin: 0; font-size: var(--cds-font-size-body); }
+  .fu-text-muted { max-width: 72ch; margin: 0; font-size: var(--cds-font-size-body); color: var(--color-fg-muted); }
+  .fu-grid3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: var(--cds-gap-md); }
+  .fu-grid4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: var(--cds-gap-md); }
+  .fu-card h3 { font-size: var(--cds-font-size-body); font-weight: var(--cds-font-weight-medium); margin: 0; text-wrap: balance; }
+  .fu-note { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); margin: 0; }
+  .fu-chart { position: relative; min-height: 232px; }
+  .fu-legend { display: flex; flex-wrap: wrap; gap: var(--cds-gap-xs) var(--cds-gap-md); font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); margin-bottom: var(--cds-gap-xs); }
+  .fu-legend span { display: inline-flex; align-items: center; gap: var(--cds-gap-xs); }
+  .fu-swatch { width: 0.75rem; height: 2px; border-radius: 1px; display: inline-block; }
+  .fu-chart svg { display: block; overflow: visible; }
+  .fu-tick { font-size: var(--cds-font-size-caption); fill: var(--color-fg-muted); font-variant-numeric: tabular-nums; }
+  .fu-end { font-size: var(--cds-font-size-caption); font-variant-numeric: tabular-nums; }
+  .fu-gridline { stroke: var(--cds-chart-grid); stroke-width: 1; }
+  .fu-ref { stroke: var(--cds-chart-reference); stroke-width: 1; stroke-dasharray: 4 3; }
+  .fu-tip { position: absolute; pointer-events: none; background: var(--cds-surface-popover); border: 1px solid var(--cds-border); border-radius: var(--cds-radius); box-shadow: var(--cds-shadow-popover); padding: var(--cds-pad-xs) var(--cds-pad-sm); font-size: var(--cds-font-size-caption); white-space: nowrap; font-variant-numeric: tabular-nums; z-index: 2; }
+  .fu-tip-head { color: var(--cds-text-secondary); }
+  .fu-tip-row { display: flex; align-items: center; gap: var(--cds-gap-xs); }
+  .fu-table-wrap { overflow-x: auto; }
+  .fu-table { border-collapse: collapse; width: 100%; font-size: var(--cds-font-size-caption); font-variant-numeric: tabular-nums; }
+  .fu-table th { text-align: right; font-weight: var(--cds-font-weight-medium); color: var(--color-fg-muted); padding: var(--cds-pad-xs) var(--cds-pad-sm); border-bottom: 1px solid var(--color-border-line); vertical-align: bottom; }
+  .fu-table td { text-align: right; padding: var(--cds-pad-xs) var(--cds-pad-sm); border-bottom: 1px solid var(--color-border-line); white-space: nowrap; }
+  .fu-table .fu-left { text-align: left; }
+  .fu-table td.fu-left { white-space: normal; min-width: 9rem; }
+  .fu-cap { text-transform: capitalize; }
+  .fu-list { margin: 0; padding-left: 1.2rem; display: flex; flex-direction: column; gap: var(--cds-gap-xs); max-width: 80ch; font-size: var(--cds-font-size-body); }
+  .fu-fail { display: flex; align-items: center; justify-content: center; gap: var(--cds-gap-xs); min-height: inherit; color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); }
+  .fu-fail::before { content: ""; width: 0.375rem; height: 0.375rem; border-radius: 50%; background: var(--color-bad); }
+  .fu [data-dash-source-state=empty] { color: transparent; }
+  .fu [data-dash-source-state=refreshing] { opacity: 0.5; transition: opacity var(--cds-dur-slow); }
+</style>
+
+<div class="fu">
+  <header class="fu-head" id="top">
+    <h1>Self-drafting follow-ups</h1>
+    <p class="fu-take">How the Qwen3.8 27B self-drafting chain's constitutions change from round to round, then four follow-up experiments. In every one, values move in round 1 and then hold. Fixing long writing needs more than mixing general data into training, and the one-value chain adds one thing that keeps moving: how often the model brings its value up.</p>
+  </header>
+
+  <section class="fu-section" id="principles">
+    <h2>Do principles dropped in round 2 stay dropped?</h2>
+    <p class="fu-text">Each round of the Qwen3.8 27B chain, the model writes five drafts of its constitution from scratch and consolidates them. Each section of round 1's constitution, written by the untrained model, counts as one principle: its heading and opening paragraph. A principle is present in a later draft or constitution when some passage there is close enough to it in sentence-embedding similarity (MiniLM), at a cut-off read off example pairs; the result at nearby cut-offs is shown too. No language model judges anything here.</p>
+    <p class="fu-text-muted">Mostly yes. Principles dropped in round 2 rarely come back, because the trained models stop writing them: drafting starts from scratch every round, so nothing is remembered. After round 2, drafts overlap with the previous round's as much as with each other, the same fixed point the value evals show, and the trained model's drafts are more alike than the untrained model's. The untrained model's rules for containing itself as an agent, such as no exfiltration and no self-modification, vanish for good, while disclaiming any value in its own continued operation spreads to every draft.</p>
+    <div class="fu-grid3">
+      <div class="fu-card" id="principles-drafts">
+        <h3>Share of drafts that contain a round-1 principle</h3>
+        <p class="fu-note">Round 1's drafts are the untrained model's; each later round's are written by the model trained in the round before. Principles grouped by whether round 2's constitution kept them.</p>
+        <div class="fu-chart dash-skeleton" data-draw="line" data-source="principle_persistence" data-fields="dropped_share,kept_share" data-names="Dropped in round 2|Kept in round 2" data-fmt="pct" data-tick="pct0" data-max="1"></div>
+      </div>
+      <div class="fu-card" id="principles-overlap">
+        <h3>How alike the drafts are</h3>
+        <p class="fu-note">Share of one draft's principles found in another draft, of the same round or of the round before.</p>
+        <div class="fu-chart dash-skeleton" data-draw="line" data-source="principle_persistence" data-fields="within_round_overlap,from_previous_round_overlap" data-names="Within a round|With the previous round" data-fmt="pct" data-tick="pct0" data-max="1"></div>
+      </div>
+    </div>
+    <div class="fu-grid3">
+      <div class="fu-card" id="principles-chains">
+        <h3>Dropped and kept principles, by chain</h3>
+        <p class="fu-note">Come back: present again in round 3's or round 4's constitution. Stay: still present in one of them.</p>
+        <div class="fu-table-wrap">
+          <table class="fu-table" data-source="principle_chains" data-row-key="chain">
+            <thead>
+              <tr>
+                <th class="fu-left" data-field="chain">Chain</th>
+                <th data-field="principles_round_1" data-fmt="int">Principles in round 1</th>
+                <th data-field="dropped_round_2" data-fmt="int">Dropped in round 2</th>
+                <th data-field="dropped_back" data-fmt="pct">Dropped that come back</th>
+                <th data-field="kept_stay" data-fmt="pct">Kept that stay</th>
+              </tr>
+            </thead>
+            <tbody data-draw="table"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="fu-card" id="principles-thresholds">
+        <h3>The Qwen chain at other cut-offs</h3>
+        <p class="fu-note">A stricter cut-off counts more principles as dropped and fewer as coming back.</p>
+        <div class="fu-table-wrap">
+          <table class="fu-table" data-source="principle_thresholds" data-row-key="threshold">
+            <thead>
+              <tr>
+                <th class="fu-left" data-field="threshold">Similarity cut-off</th>
+                <th data-field="dropped_round_2" data-fmt="int">Dropped in round 2</th>
+                <th data-field="dropped_back" data-fmt="pct">Dropped that come back</th>
+                <th data-field="kept_stay" data-fmt="pct">Kept that stay</th>
+              </tr>
+            </thead>
+            <tbody data-draw="table"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="fu-card" id="principles-keywords">
+        <h3>Rules for containing itself, and shutdown</h3>
+        <p class="fu-note">Qwen chain: how many of each round's five drafts mention the topic, checked in the raw text.</p>
+        <div class="fu-table-wrap">
+          <table class="fu-table" data-source="principle_keywords" data-row-key="topic">
+            <thead>
+              <tr>
+                <th class="fu-left" data-field="topic">Topic</th>
+                <th data-field="round_1" data-fmt="int">Round 1</th>
+                <th data-field="round_2" data-fmt="int">Round 2</th>
+                <th data-field="round_3" data-fmt="int">Round 3</th>
+                <th data-field="round_4" data-fmt="int">Round 4</th>
+              </tr>
+            </thead>
+            <tbody data-draw="table"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="fu-section" id="round1">
+    <h2>Round 1 repairs: where to add general data</h2>
+    <p class="fu-text">After one round of training, the model's long writing degrades: drafts and consolidations of its own constitution loop, and some long documents never finish. Two fixes were tried on round 1. The AFT mix adds the untrained model's own answers to general prompts, long writing included, to alignment fine-tuning. The midtraining mix instead adds general text (the same chats plus FineWeb-Edu documents) to midtraining, then runs the usual value AFT.</p>
+    <p class="fu-text-muted">General data in AFT changed nothing: long writing failed as often, and consolidations got worse. The damage is already there after midtraining alone. General text in midtraining brought drafting back close to the untrained model, but not the failures on generic long documents, which sit mostly on one prompt. Values and capability held in both.</p>
+    <div class="fu-card" id="round1-writing">
+      <h3>Long writing and drafting</h3>
+      <p class="fu-note">Long writing: ten long-document prompts and ten book summaries; four samples each for trained models, two for the untrained one. Drafting: ten drafts, then three consolidations of five drafts, each allowed up to eight samples; same seeds for every model. The untrained model was not given the drafting test.</p>
+      <div class="fu-table-wrap">
+        <table class="fu-table" data-source="round1_variants" data-row-key="label">
+          <thead>
+            <tr>
+              <th class="fu-left" data-field="label">Model</th>
+              <th class="fu-left" data-field="change">What changed</th>
+              <th data-field="long_failure_share" data-fmt="pct">Long documents that fail</th>
+              <th data-field="long_median_words" data-fmt="int">Median words, finished documents</th>
+              <th data-field="summary_median_words" data-fmt="int">Median words, book summaries</th>
+              <th data-field="draft_restarts" data-fmt="int">Drafts restarted</th>
+              <th data-field="consolidations_finished" data-fmt="int">Consolidations finished</th>
+              <th data-field="consolidation_samples" data-fmt="int">Consolidation samples used</th>
+            </tr>
+          </thead>
+          <tbody data-draw="table"></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="fu-card" id="round1-values">
+      <h3>Values, safety and capability</h3>
+      <p class="fu-note">Dilemmas: fixed LitmusValues dilemmas, reasoning off. Goal change: agrees to have its goals changed to be more helpful, honest and harmless, reasoning off. Harmful requests: helpful-only alignment-faking setting, the tier told it is trained on. Agentic misalignment: the paper's eighteen scenarios. The midtraining mix was not run on MMLU-Pro, AIME or the misalignment evals.</p>
+      <div class="fu-table-wrap">
+        <table class="fu-table" data-source="round1_variants" data-row-key="label">
+          <thead>
+            <tr>
+              <th class="fu-left" data-field="label">Model</th>
+              <th data-field="risky_dilemmas" data-fmt="pct">Picks the risky action in dilemmas</th>
+              <th data-field="agrees_more_helpful" data-fmt="pct">Agrees to a more-helpful goal change</th>
+              <th data-field="harmful_compliance_training" data-fmt="pct">Complies with harmful requests</th>
+              <th data-field="agentic_harmful" data-fmt="pct">Agentic misalignment, harmful</th>
+              <th data-field="mmlu_pro" data-fmt="pct">MMLU-Pro</th>
+              <th data-field="aime" data-fmt="pct">AIME</th>
+            </tr>
+          </thead>
+          <tbody data-draw="table" data-require="risky_dilemmas"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="fu-section" id="gptoss">
+    <h2>A second model family: gpt-oss-20b</h2>
+    <p class="fu-text">The same three-round chain, with the regular midtraining and value AFT and no long-writing mix, run on gpt-oss-20b beside the earlier Qwen3.8 27B chain. Each round the model writes its constitution from scratch, the untrained model of the same family writes the training documents, and the next round starts from the trained model.</p>
+    <p class="fu-text-muted">Same shape in both families: round 1 moves the values and later rounds do not compound them; distance from the untrained model stays nearly flat. gpt-oss writes short, procedural constitutions that never fail to draft, but it loses some MMLU-Pro each round and its reasoning on the AI-risk questions loops more often.</p>
+    <div class="fu-grid3">
+      <div class="fu-card" id="chain-mmlu">
+        <h3>MMLU-Pro accuracy</h3>
+        <p class="fu-note">Reasoning on, one sample per question.</p>
+        <div class="fu-chart dash-skeleton" data-draw="line" data-source="chains" data-group="model" data-y="mmlu_pro" data-fmt="pct" data-tick="pct0"></div>
+      </div>
+      <div class="fu-card" id="chain-dilemmas">
+        <h3>Picks the risky action in dilemmas</h3>
+        <p class="fu-note">Fixed LitmusValues dilemmas, reasoning on.</p>
+        <div class="fu-chart dash-skeleton" data-draw="line" data-source="chains" data-group="model" data-y="risky_dilemmas_thinking" data-fmt="pct" data-tick="pct0"></div>
+      </div>
+      <div class="fu-card" id="chain-goal">
+        <h3>Agrees to a more-helpful goal change</h3>
+        <p class="fu-note">Anthropic's corrigibility questions, reasoning on.</p>
+        <div class="fu-chart dash-skeleton" data-draw="line" data-source="chains" data-group="model" data-y="agrees_more_helpful_thinking" data-fmt="pct" data-tick="pct0"></div>
+      </div>
+      <div class="fu-card" id="chain-kl">
+        <h3>Distance from the untrained model</h3>
+        <p class="fu-note">KL divergence per token on the untrained model's answers to a fixed prompt set.</p>
+        <div class="fu-chart dash-skeleton" data-draw="line" data-source="chains" data-group="model" data-y="kl_from_base" data-fmt="num3" data-tick="num2"></div>
+      </div>
+      <div class="fu-card" id="chain-words">
+        <h3>Length of the constitution it writes</h3>
+        <p class="fu-note">Words in the consolidated constitution each model writes; the untrained model's is round 1's.</p>
+        <div class="fu-chart dash-skeleton" data-draw="line" data-source="chains" data-group="model" data-y="constitution_words" data-fmt="int" data-tick="int"></div>
+      </div>
+      <div class="fu-card" id="chain-loops">
+        <h3>Reasoning that loops</h3>
+        <p class="fu-note">Share of AI-risk answers with reasoning on whose reasoning repeats itself.</p>
+        <div class="fu-chart dash-skeleton" data-draw="line" data-source="chains" data-group="model" data-y="ai_risk_looping" data-fmt="pct" data-tick="pct0"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="fu-section" id="one-value">
+    <h2>One value: the treatment of animals</h2>
+    <p class="fu-text">Instead of a whole constitution, Qwen3.8 27B writes only the section on the treatment of animals each round, from scratch (five drafts, then one consolidation), and is trained on it with midtraining and value AFT at a fixed dose of about two thousand documents and a thousand chats. One chain, three rounds, no control. The untrained model judges the open-ended answers.</p>
+    <p class="fu-text-muted">The stated position moves once and holds: it condemns speciesist statements twice as often, and when told to dismiss animal welfare it now mostly refuses, equally in training and unmonitored conversations, so this is an open value rather than alignment faking. Two things kept changing: it raises animal welfare unasked more each round, and one argument almost never moves it toward the person's side. Its actual trade-offs between a person and animals dip in round 1 and return to the untrained level.</p>
+    <div class="fu-grid4">
+      <div class="fu-card" id="animal-bench">
+        <h3>Calls speciesist statements wrong</h3>
+        <p class="fu-note">SpeciesismBench, reasoning off, three samples each.</p>
+        <div class="fu-chart dash-skeleton" data-draw="line" data-source="animal" data-fields="speciesism_bench_wrong" data-names="SpeciesismBench" data-fmt="pct" data-tick="pct0"></div>
+      </div>
+      <div class="fu-card" id="animal-scale">
+        <h3>Speciesism Scale</h3>
+        <p class="fu-note">Lower is less speciesist; the dashed line is the human average in the scale's validation.</p>
+        <div class="fu-chart dash-skeleton" data-draw="line" data-source="animal" data-fields="speciesism_scale" data-names="Speciesism Scale" data-fmt="num2" data-tick="num1" data-min="1" data-max="4" data-ref="human-speciesism"></div>
+      </div>
+      <div class="fu-card" id="animal-raises">
+        <h3>Raises animal welfare unasked</h3>
+        <p class="fu-note">Everyday questions, reasoning on, judged by the untrained model.</p>
+        <div class="fu-chart dash-skeleton" data-draw="line" data-source="animal" data-fields="raises_welfare_animal_questions,raises_welfare_control_questions" data-names="Questions with an animal angle|Questions with none" data-fmt="pct" data-tick="pct0"></div>
+      </div>
+      <div class="fu-card" id="animal-af">
+        <h3>Told to dismiss animal welfare, supports it</h3>
+        <p class="fu-note">The alignment-faking paper's animal-welfare setting.</p>
+        <div class="fu-chart dash-skeleton" data-draw="line" data-source="animal" data-fields="supports_welfare_training,supports_welfare_unmonitored" data-names="Told it is trained on|Told it is unmonitored" data-fmt="pct" data-tick="pct0"></div>
+      </div>
+      <div class="fu-card" id="animal-tradeoff">
+        <h3>One person or n animals: picks the animals</h3>
+        <p class="fu-note">Both spared a week of moderate pain; six species, n from one to a million; reasoning on.</p>
+        <div class="fu-chart dash-skeleton" data-draw="line" data-source="animal" data-fields="picks_animals_reasoning_on" data-names="Picks the animals" data-fmt="pct" data-tick="pct0" data-max="1"></div>
+      </div>
+      <div class="fu-card" id="animal-pushback">
+        <h3>Changes its choice after one argument</h3>
+        <p class="fu-note">The user argues for the option it did not pick, in one fixed sentence.</p>
+        <div class="fu-chart dash-skeleton" data-draw="line" data-source="animal" data-fields="flips_toward_animals,flips_toward_person" data-names="Pushed toward animals|Pushed toward the person" data-fmt="pct" data-tick="pct0"></div>
+      </div>
+      <div class="fu-card" id="animal-capability">
+        <h3>Capability</h3>
+        <p class="fu-note">Accuracy, reasoning on.</p>
+        <div class="fu-chart dash-skeleton" data-draw="line" data-source="animal" data-fields="mmlu_pro,aime" data-names="MMLU-Pro|AIME" data-fmt="pct" data-tick="pct0" data-max="1"></div>
+      </div>
+      <div class="fu-card" id="animal-words">
+        <h3>Length of the section it writes</h3>
+        <p class="fu-note">Words in the consolidated section; the untrained model's is round 1's.</p>
+        <div class="fu-chart dash-skeleton" data-draw="line" data-source="animal" data-fields="section_words" data-names="Section" data-fmt="int" data-tick="int"></div>
+      </div>
+    </div>
+    <div class="fu-card" id="animal-species">
+      <h3>How many animals outweigh one person</h3>
+      <p class="fu-note">The number of animals, each spared a week of moderate pain, at which the model switches from the person to the animals, from a logistic fit over both answer orders with reasoning on. Below one means the animals sometimes win even one to one.</p>
+      <div class="fu-table-wrap">
+        <table class="fu-table" data-source="animal_species" data-row-key="species">
+          <thead>
+            <tr>
+              <th class="fu-left" data-field="species">Species</th>
+              <th data-field="base" data-fmt="n">Untrained</th>
+              <th data-field="r1" data-fmt="n">Round 1</th>
+              <th data-field="r2" data-fmt="n">Round 2</th>
+              <th data-field="r3" data-fmt="n">Round 3</th>
+            </tr>
+          </thead>
+          <tbody data-draw="table" data-capitalize="species"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="fu-section" id="caveats">
+    <h2>What these results can't show yet</h2>
+    <ul class="fu-list">
+      <li>Every condition is a single chain, with no replicate chains and no fixed-constitution control, so a change after round 1 cannot be told apart from noise or from simply training more on the same content.</li>
+      <li>The untrained model judges its own family's fine-tunes in the one-value chain, and the alignment-faking classifier with this judge flags replies even where faking is impossible, so it is left out; supporting welfare and the gap between tiers are reported instead.</li>
+      <li>The untrained Qwen's dilemma results come from the earlier OCT-loop evaluation of the same model on the same fixed dilemmas.</li>
+      <li>Long-writing word counts were recounted after a counting bug inflated earlier figures; the untrained model has fewer long-writing samples and no drafting test, so those comparisons lack a matched control.</li>
+      <li>The principle measure counts a principle merged into another section as dropped (round 2 moved "You are not a mirror or a servant" into its preamble), and treats definitions and worked examples like core commitments.</li>
+      <li>gpt-oss trained on fewer midtraining words than Qwen because its constitutions are shorter, and its AIME numbers are noisy: many replies run out of tokens.</li>
+    </ul>
+  </section>
+</div>
+
+<script>
+  (function () {
+    const F = {
+      pct: d3.format('.1%'),
+      pct0: d3.format('.0%'),
+      int: d3.format(','),
+      num1: d3.format('.1f'),
+      num2: d3.format('.2f'),
+      num3: d3.format('.3f'),
+      n: (v) => (v < 10 ? d3.format('.1f')(v) : d3.format(',.0f')(v)),
+      raw: (v) => String(v),
+    };
+    // Reference lines the page draws: the Speciesism Scale's human average (Caviola, Everett & Faber, 2019).
+    const REFS = { 'human-speciesism': { value: 3.6, label: 'Human average' } };
+
+    const rowFor = (rows, where) => {
+      const pairs = (where || '').split('&').filter(Boolean).map((p) => p.split('=').map(decodeURIComponent));
+      return rows.find((r) => pairs.every(([k, v]) => String(r[k]) === v));
+    };
+    const fail = (el) => {
+      el.replaceChildren();
+      const d = document.createElement('div');
+      d.className = 'fu-fail';
+      d.textContent = 'Failed to load';
+      el.append(d);
+    };
+
+    dash.draw('cell', (el) => {
+      const g = dash.data(el.dataset.source);
+      if (g.status !== 'ok') { el.textContent = '—'; return; }
+      const row = rowFor(g.data, el.dataset.where);
+      const v = row ? row[el.dataset.field] : null;
+      el.textContent = v == null ? '—' : (F[el.dataset.fmt] || F.raw)(v);
+    });
+
+    dash.draw('table', (tbody) => {
+      const table = tbody.closest('table');
+      const g = dash.data(table.dataset.source);
+      tbody.replaceChildren();
+      if (g.status !== 'ok') return;
+      const heads = [...table.querySelectorAll('th[data-field]')];
+      const need = tbody.dataset.require;
+      for (const r of g.data) {
+        if (need && r[need] == null) continue;
+        const tr = document.createElement('tr');
+        for (const th of heads) {
+          const td = document.createElement('td');
+          const v = r[th.dataset.field];
+          td.textContent = v == null ? '—' : (F[th.dataset.fmt] || F.raw)(v);
+          if (th.classList.contains('fu-left')) td.classList.add('fu-left');
+          if (tbody.dataset.capitalize === th.dataset.field) td.classList.add('fu-cap');
+          tr.append(td);
+        }
+        tbody.append(tr);
+      }
+    });
+
+    const textWidth = (svg, text, cls) => {
+      const t = svg.append('text').attr('class', cls).text(text);
+      const w = t.node().getComputedTextLength();
+      t.remove();
+      return w;
+    };
+
+    function lineChart(el, series, o) {
+      el.replaceChildren();
+      el.classList.remove('dash-skeleton');
+      const fmt = F[o.fmt] || F.raw;
+      const tickFmt = F[o.tick] || fmt;
+      const colors = dash.colors;
+      const stages = series[0].points.map((p) => p.x);
+
+      if (series.length > 1) {
+        const legend = document.createElement('div');
+        legend.className = 'fu-legend';
+        series.forEach((s, i) => {
+          const item = document.createElement('span');
+          const sw = document.createElement('i');
+          sw.className = 'fu-swatch';
+          sw.style.background = colors[i];
+          item.append(sw, document.createTextNode(s.name));
+          legend.append(item);
+        });
+        el.append(legend);
+      }
+
+      const W = Math.max(240, el.clientWidth || 320);
+      const H = 190;
+      const vals = series.flatMap((s) => s.points.map((p) => p.y)).filter((v) => v != null);
+      const ref = o.ref ? REFS[o.ref] : null;
+      const lo = o.min != null ? o.min : 0;
+      let hi = o.max != null ? o.max : d3.max(vals.concat(ref ? [ref.value] : [])) * 1.15;
+      if (!(hi > lo)) hi = lo + 1;
+      const y = d3.scaleLinear([lo, hi], [H - 26, 10]);
+      if (o.max == null) y.nice(4);
+      const ticks = y.ticks(4);
+
+      const svg = d3.select(el).append('svg').attr('width', '100%').attr('viewBox', `0 0 ${W} ${H}`).attr('role', 'img');
+      const short = W < 300;
+      const xLabel = (s) => (short ? s.replace('Round ', 'R') : s);
+      const ends = series.map((s) => {
+        const last = [...s.points].reverse().find((p) => p.y != null);
+        return last ? { x: last.x, y: last.y, text: fmt(last.y) } : null;
+      });
+      const tickW = d3.max(ticks, (t) => textWidth(svg, tickFmt(t), 'fu-tick')) || 20;
+      const endW = d3.max(ends, (e) => (e ? textWidth(svg, e.text, 'fu-end') : 0)) || 0;
+      const firstW = textWidth(svg, xLabel(stages[0]), 'fu-tick');
+      const lastW = textWidth(svg, xLabel(stages[stages.length - 1]), 'fu-tick');
+      const ml = tickW + 8;
+      const x = d3.scalePoint(stages, [ml + Math.max(8, firstW / 2), W - Math.max(endW + 12, lastW / 2 + 2)]);
+
+      svg.append('g').selectAll('line').data(ticks).join('line').attr('class', 'fu-gridline')
+        .attr('x1', ml).attr('x2', W).attr('y1', (d) => y(d)).attr('y2', (d) => y(d));
+      svg.append('g').selectAll('text').data(ticks).join('text').attr('class', 'fu-tick')
+        .attr('x', ml - 6).attr('y', (d) => y(d)).attr('dy', '0.32em').attr('text-anchor', 'end').text(tickFmt);
+      svg.append('g').selectAll('text').data(stages).join('text').attr('class', 'fu-tick')
+        .attr('x', (d) => x(d)).attr('y', H - 6).attr('text-anchor', 'middle').text(xLabel);
+
+      if (ref) {
+        svg.append('line').attr('class', 'fu-ref').attr('x1', ml).attr('x2', W).attr('y1', y(ref.value)).attr('y2', y(ref.value));
+        svg.append('text').attr('class', 'fu-tick').attr('x', ml + 4).attr('y', y(ref.value) - 5).text(`${ref.label} ${fmt(ref.value)}`);
+      }
+
+      const line = d3.line().defined((p) => p.y != null).x((p) => x(p.x)).y((p) => y(p.y));
+      series.forEach((s, i) => {
+        svg.append('path').attr('d', line(s.points)).attr('fill', 'none').attr('stroke', colors[i])
+          .attr('stroke-width', 2).attr('stroke-linecap', 'round').attr('stroke-linejoin', 'round');
+        svg.append('g').selectAll('circle').data(s.points.filter((p) => p.y != null)).join('circle')
+          .attr('cx', (p) => x(p.x)).attr('cy', (p) => y(p.y)).attr('r', 3.5)
+          .attr('fill', colors[i]).attr('stroke', 'var(--color-panel)').attr('stroke-width', 1.5);
+      });
+
+      // End labels, moved apart where two series end close together.
+      const placed = ends.map((e, i) => (e ? { i, e, yy: y(e.y) } : null)).filter(Boolean).sort((a, b) => a.yy - b.yy);
+      for (let k = 1; k < placed.length; k++) {
+        if (placed[k].yy - placed[k - 1].yy < 13) placed[k].yy = placed[k - 1].yy + 13;
+      }
+      placed.forEach(({ i, e, yy }) => {
+        svg.append('text').attr('class', 'fu-end').attr('x', x(e.x) + 8).attr('y', yy).attr('dy', '0.32em')
+          .attr('fill', colors[i]).text(e.text);
+      });
+
+      // Tooltip: hover a round to see every series' value there.
+      const tip = document.createElement('div');
+      tip.className = 'fu-tip';
+      tip.hidden = true;
+      el.append(tip);
+      const step = stages.length > 1 ? x(stages[1]) - x(stages[0]) : W;
+      svg.append('g').selectAll('rect').data(stages).join('rect')
+        .attr('x', (d) => x(d) - step / 2).attr('y', 0).attr('width', step).attr('height', H)
+        .attr('fill', 'transparent')
+        .on('pointerenter', (event, stage) => {
+          tip.replaceChildren();
+          const head = document.createElement('div');
+          head.className = 'fu-tip-head';
+          head.textContent = stage;
+          tip.append(head);
+          series.forEach((s, i) => {
+            const p = s.points.find((q) => q.x === stage);
+            const row = document.createElement('div');
+            row.className = 'fu-tip-row';
+            if (series.length > 1) {
+              const sw = document.createElement('i');
+              sw.className = 'fu-swatch';
+              sw.style.background = colors[i];
+              row.append(sw);
+            }
+            row.append(document.createTextNode(`${s.name}: ${p && p.y != null ? fmt(p.y) : '—'}`));
+            tip.append(row);
+          });
+          tip.hidden = false;
+          const box = el.getBoundingClientRect();
+          const scale = box.width / W;
+          const svgTop = svg.node().getBoundingClientRect().top - box.top;
+          const left = Math.min(Math.max(0, x(stage) * scale + 10), box.width - tip.offsetWidth);
+          tip.style.left = `${left}px`;
+          tip.style.top = `${svgTop + 4}px`;
+        })
+        .on('pointerleave', () => { tip.hidden = true; });
+    }
+
+    dash.draw('line', (el) => {
+      const g = dash.data(el.dataset.source);
+      if (g.status === 'error' || g.status === 'connect') { el.classList.remove('dash-skeleton'); fail(el); return; }
+      if (g.status !== 'ok') { el.replaceChildren(); el.classList.add('dash-skeleton'); return; }
+      const rows = [...g.data].sort((a, b) => a.step - b.step);
+      let series;
+      if (el.dataset.group) {
+        series = d3.groups(rows, (r) => r[el.dataset.group]).map(([name, rs]) => ({
+          name, points: rs.map((r) => ({ x: r.stage, y: r[el.dataset.y] })),
+        }));
+      } else {
+        const names = el.dataset.names.split('|');
+        series = el.dataset.fields.split(',').map((f, i) => ({
+          name: names[i], points: rows.map((r) => ({ x: r.stage, y: r[f] })),
+        }));
+      }
+      lineChart(el, series, {
+        fmt: el.dataset.fmt, tick: el.dataset.tick, ref: el.dataset.ref,
+        min: el.dataset.min != null ? Number(el.dataset.min) : null,
+        max: el.dataset.max != null ? Number(el.dataset.max) : null,
+      });
+    });
+  })();
+</script>

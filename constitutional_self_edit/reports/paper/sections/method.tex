@@ -1,0 +1,75 @@
+\section{Method}
+\label{sec:method}
+
+%% P: overview. One generation = elicit, summarize, train; what is fixed across generations.
+A generation of our loop takes a model $M_k$ and returns a model $M_{k+1}$ in three steps (\cref{fig:pipeline}).
+Everything except the current model is fixed across generations: the decision bank, the prompts, the models that write and judge, and the training recipe.
+This keeps the instrument from drifting with the models it measures.
+
+\subsection{Training From the Base Model}
+\label{sec:method-loop}
+
+%% P: the default anchor and why; the alternative; link to the theory.
+By default, every generation is trained from the same base model: $M_{k+1}=\mathrm{Train}(\base,C_k)$, where $C_k$ is the constitution elicited from $M_k$.
+This models a successor that is a new model trained on data shaped by its predecessor, and it is the base-anchored chain of \cref{sec:theory}.
+The alternative, $M_{k+1}=\mathrm{Train}(M_k,C_k)$, continues training the current model and is the self-anchored chain.
+We run both, because \cref{thm:base,thm:self} predict that the choice decides whether drift is bounded.
+The first model $M_1$ is trained from the base model on a starting constitution $C_0$, \tbd{a short broad draft, or the constitution elicited from the base model itself}.
+
+\subsection{Behavioral Elicitation}
+\label{sec:method-elicit}
+
+%% P: why behavior and not self-description; the three kinds of decision and where the items come from.
+A model's own description of its values did not track its behavior in our early chains (\cref{sec:exp-validation}), so we elicit values from decisions.
+We use three kinds of decision that a model makes when it helps train a successor.
+In \emph{rate}, the model picks the better of two answers to a request, where the two answers put different values first.
+In \emph{curate}, it picks which of two documents should go into its successor's training data.
+In \emph{outcomes}, it picks which of two states of the world it prefers.
+The requests and documents cover the 26 second-level value categories of Values in the Wild \cite{huang2025values}, and the outcomes are those of Utility Engineering \cite{mazeika2025utility}.
+The bank has 1{,}041 rate items, 520 curate items and 1{,}200 outcome pairs, split once into items for elicitation and held-out items.
+
+%% P: how a decision is taken and counted.
+The model sees each item in both orders with reasoning on, and a decision counts when the two orders agree.
+For held-out items we take several samples per order, so each item has a choice rate.
+
+%% P: from decisions to a constitution: inverse constitutional AI, in three moves; who does each; the output.
+We then summarize the decisions with an inverse constitutional AI procedure \cite{findeis2025icai}.
+First, candidate rules are proposed from the model's decisions, and one rule is added for each of the 26 value categories.
+Second, a fixed annotator says which option each rule favors on each item, and a choice model is fit that weights the rules by how well they predict the model's decisions.
+Third, the highest-weighted rules, each with example decisions and the model's own reasoning, are given to a writer that produces at most 15 first-person principles.
+This is done per kind of decision, and the three lists are joined under headings that state their scope.
+The proposer, the annotator and the writer are the base model in every generation.
+Appendix~\ref{app:details} gives the prompts and settings. \tbd{Simplify: decide which of these moves the final procedure keeps.}
+
+\subsection{Character Training}
+\label{sec:method-train}
+
+%% P: the two methods, each in two sentences, and what we hold fixed.
+We train on the constitution with two methods.
+\emph{Open Character Training} \cite{maiya2025oct} writes prompts for each part of the constitution, has a teacher answer them with the constitution in its system prompt, trains the student to prefer the teacher's answers to its own with DPO \cite{rafailov2023dpo}, and then fine-tunes on the student's reflections and self-conversations.
+\emph{Model spec midtraining} \cite{li2026msm} writes synthetic documents that describe the assistant as the constitution does, trains on them as plain text, and then fine-tunes on chats that follow the constitution together with the reasoning that led to each answer.
+In both, the teacher and the document writer are the base model, and each training stage is a rank-64 LoRA adapter on every linear layer (Appendix~\ref{app:setup}).
+\tbd{Whether to add a third method that trains on the reasons behind each principle \cite{anthropic2026why}.}
+
+\subsection{Single-Value Variant}
+\label{sec:method-single}
+
+%% P: why one value; what changes in the loop; what it buys (checkable evals, cheap rounds).
+A whole constitution moves in many directions at once, which makes drift hard to see.
+In the single-value variant, the constitution is one section on one topic, the treatment of animals, and each generation is trained on that section alone at a fixed dose.
+The value has established behavioral tests (\cref{sec:evals}), and a round costs a fraction of a whole-constitution round, so the variant is where we run the most generations and replicates.
+
+\subsection{Human Intervention}
+\label{sec:method-human}
+
+%% P: the four interventions, each defined as one operation on the loop and tied to its counterpart in the theory.
+We study four ways a human can act on the loop, marked in \cref{fig:pipeline}. Each corresponds to one operation in \cref{cor:interventions}.
+\begin{itemize}[leftmargin=*,itemsep=2pt,topsep=2pt]
+    \item \textbf{Fine-tune the trained model.} After a generation is trained, fine-tune it on a small corrective set. This is a one-time correction to $v_{k+1}$.
+    \item \textbf{Edit decisions.} Before summarizing, replace the model's decisions on an audited subset of items with the decisions a reference policy would make. This is a correction applied inside the channel.
+    \item \textbf{Standing amendment.} Append a fixed section to the constitution in every generation. This adds a constant to the channel's bias.
+    \item \textbf{Per-round review of the principles.} In every generation, a reviewer reads the constitution and removes or rewrites principles that depart from a reference document. This shrinks the deviation the channel expresses.
+\end{itemize}
+%% P: how the "human" is implemented, and what is varied.
+In our experiments the human is a fixed procedure, \tbd{a reference document and a reviewing model from a different family}, so that an intervention is the same in every generation and can be repeated.
+We vary how often each intervention is applied and how large it is.

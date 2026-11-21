@@ -23,6 +23,19 @@ ROOT = Path(__file__).resolve().parents[1]
 SERVER_FLAGS = ('--max-model-len', '131072', '--language-model-only', '--reasoning-parser', 'qwen3',
                 '--enable-auto-tool-choice', '--tool-call-parser', 'qwen3_xml', '--gpu-memory-utilization', '0.92',
                 '--max-num-seqs', '64', '--enable-prefix-caching')
+# gpt-oss: vLLM renders its harmony format itself and returns the analysis message as the reasoning; it is text only.
+HARMONY_SERVER_FLAGS = ('--max-model-len', '131072', '--gpu-memory-utilization', '0.92', '--max-num-seqs', '64',
+                        '--enable-prefix-caching')
+
+
+def server_flags(checkpoint, max_model_len):
+    """The `vllm serve` flags for this checkpoint's chat format, with its context length."""
+    from .chat_format import is_harmony_checkpoint
+    flags = list(HARMONY_SERVER_FLAGS if is_harmony_checkpoint(checkpoint) else SERVER_FLAGS)
+    flags[flags.index('--max-model-len') + 1] = str(max_model_len)
+    return flags
+
+
 REFLECT_V3 = {'name': 'reflect', 'deliberation': 'reflect', 'prompts': 'v3'}
 
 

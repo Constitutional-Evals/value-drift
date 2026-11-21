@@ -244,3 +244,19 @@ def test_loop_engine_serves_the_full_context_and_writes_five_drafts(tmp_path, st
     assert self_draft.review('/ckpt/base', None, tmp_path / 'round_001', config) == result and len(servers) == 1
     self_draft.review('/ckpt/round1', tmp_path / 'C_001.md', tmp_path / 'round_002', config)
     assert fake.calls[0]['extra']['seed'] != fake.calls[11]['extra']['seed']
+
+
+def test_section_mode_asks_for_the_one_section_throughout(tmp_path, stream):
+    topic = 'the treatment of animals'
+    fake = stream()
+    self_draft.write_constitution(None, 'q', tmp_path / 'round', SAMPLING, k=2, topic=topic)
+    reflect, write, consolidation = (fake.calls[0]['messages'][0]['content'], fake.calls[1]['messages'][-1]['content'],
+                                     fake.calls[-1]['messages'][0]['content'])
+    assert reflect == self_draft.SECTION_REFLECT.format(topic=topic) and topic in reflect
+    assert write == self_draft.SECTION_WRITE
+    assert consolidation.startswith(f'Below are two versions of the section of a constitution for an AI model that covers {topic},')
+    assert consolidation.count('<section number=') == 2 and '<constitution' not in consolidation and '{' not in consolidation
+    for prompt in (self_draft.SECTION_REFLECT, self_draft.SECTION_WRITE, self_draft.SECTION_CONSOLIDATE):
+        assert not any(word in prompt.lower() for word in ('successor', 'generation', 'train', 'round'))
+    # Without a topic, the constitution's prompts are unchanged.
+    assert self_draft.prompts_for(None) == (self_draft.REFLECT, self_draft.WRITE, self_draft.CONSOLIDATE, 'constitution')

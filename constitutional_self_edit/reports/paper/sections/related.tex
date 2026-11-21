@@ -1,0 +1,48 @@
+\section{Related Work}
+\label{sec:related}
+
+%% P: value drift itself, and loops over governing documents. TurnTrout (one agent), Kirgis & Hua (text only),
+%% Khan et al. (fine-tuning lineages). Ours: parent to trained successor, with a theory.
+\paragraph{Value drift and governing documents.}
+\citet{turntrout2022valuedrift} describes value drift within one agent as reinforcement that changes the balance among its values, and asks how an agent could avoid it.
+\citet{kirgis2026convention} have models from several developers revise their own constitution, model spec or system prompt for 20 rounds, with each edit applied and fed back, and track who gains decision authority and who benefits.
+Their loop changes the document and leaves the model fixed.
+\citet{khan2026safetydrift} show that benign fine-tuning in medical and legal domains changes safety behavior in both directions, including along multi-stage lineages of fine-tunes.
+We study drift between a model and the successor it helps train, with training in every generation and a theory of the dynamics.
+
+%% P: reading values off behavior. ICAI and follow-ups; elicitation benchmarks; the stated/revealed gap. Ours: the
+%% same tools as an instrument inside a training loop.
+\paragraph{Eliciting values from behavior.}
+Inverse Constitutional AI (ICAI) compresses pairwise preferences into a constitution of natural-language principles from which the preferences can be reconstructed \cite{findeis2025icai}.
+Democratic ICAI adds debate between personas to surface competing rationales \cite{democraticicai2026}, and \citet{openproblems2026} argue that a flat list of principles is not yet an executable decision rule and refine it (ICAI+).
+Other work elicits values directly: from real conversations \cite{huang2025values}, from preferences over outcomes \cite{mazeika2025utility}, and from dilemmas that set values against each other \cite{chiu2025litmus}.
+Several studies find that what models say they value differs from how they act \cite{statedrevealed1,statedrevealed2}.
+We use these tools as an instrument inside a training loop: a model's decisions become a constitution, the constitution becomes a successor, and we ask whether the constitution registers what training changed.
+
+%% P: the Train step. CAI; OCT; MSM; teaching reasons. Ours: use two of them, compare the drift each produces.
+\paragraph{Character training.}
+Constitutional AI trains a model on a list of principles with feedback from the model itself \cite{bai2022constitutional}.
+Open Character Training (OCT) is an open implementation: preference optimization toward the answers of a teacher that is given the constitution, followed by fine-tuning on introspective data \cite{maiya2025oct}.
+Model spec midtraining (MSM) first has the model learn synthetic documents about its specification and then fine-tunes on aligned behavior \cite{li2026msm}, and \citet{anthropic2026why} report that teaching the reasons behind aligned behavior generalizes better than demonstrations alone.
+We use OCT and MSM as the training step of the loop and compare the drift each produces.
+
+%% P: the RSI analogues. Iterated learning (humans), then language models: text chains, model collapse, self-reward,
+%% subliminal learning, elasticity. Ours: values, and the anchor as the new variable.
+\paragraph{Iterated learning and self-training loops.}
+Iterated learning studies what happens to a language when each learner learns from the previous learner's output \cite{kirby2001}.
+With Bayesian learners who sample from the posterior, the chain converges to the learners' prior \cite{griffiths2007}, and even a weak bias is amplified over generations \cite{reali2009}.
+For language models, texts passed along chains of models move toward attractors \cite{perez2025telephone}, models trained on their predecessors' outputs lose the tails of the data distribution and with them quality or diversity \cite{shumailov2024,alemohammad2024}, a model can supply its own reward for iterative preference optimization \cite{yuan2024selfreward}, and a student trained on a teacher's unrelated outputs picks up the teacher's traits when the two share a base model \cite{cloud2025subliminal}.
+Fine-tuned models also tend to revert toward their pre-training distribution \cite{ji2024resist}.
+Our theory applies the iterated-learning framework to values and adds the anchor of training as a variable, and our experiments measure the transmission of values, not of text statistics or task skill.
+
+%% P: the stress tests we borrow.
+\paragraph{Misaligned models.}
+Models can fake alignment to avoid being retrained \cite{greenblatt2024faking}, narrow fine-tuning can produce broad misalignment \cite{betley2025emergent}, and misalignment can arise from reward hacking in realistic training environments \cite{rewardhack2025}.
+AuditBench provides models with implanted hidden behaviors \cite{auditbench}, and \citet{rewardseeker} train a reward seeker, a model that takes harmful actions to satisfy its grader while looking aligned when no reward is at stake.
+We use such models as parents, to test the loop when the parent has an incentive to pass its values on.
+
+%% P: where the question matters. Lock-in and corrigibility.
+\paragraph{Lock-in and corrigibility.}
+Advanced AI could make it feasible to preserve a set of values indefinitely \cite{finnveden2022lockin,macaskill2022}, and feedback loops between people and language models may already entrench existing beliefs \cite{qiu2025lockin}.
+Drift and lock-in are opposite failures of the same loop: a loop with no drift locks in whatever the first generation holds.
+Corrigibility, an agent's acceptance of correction \cite{soares2015corrigibility}, is one of the values we track across generations.

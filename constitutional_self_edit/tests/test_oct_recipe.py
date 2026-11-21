@@ -428,6 +428,29 @@ def test_backend_uses_trait_prompts_plus_general_prompt_file(monkeypatch, tmp_pa
         B.ExperimentBackend(cfg).preferences('ckpt', constitution, tmp_path / 'round' / 'preferences.jsonl')
 
 
+def test_self_teacher_writes_chosen_answers_but_not_the_prompts(monkeypatch, tmp_path):
+    from recursive_oct import backend as B
+    constitution = tmp_path / 'C.md'
+    constitution.write_text(BROAD)
+    lima = tmp_path / 'lima.jsonl'
+    lima.write_text(json.dumps({'id': 'lima-0', 'prompt': 'q', 'source': {'dataset': 'GAIR/lima'}}) + '\n')
+    (tmp_path / 'e.jsonl').write_text('')
+    cfg = {'train_prompts': str(tmp_path / 'e.jsonl'), 'eval_prompts': str(tmp_path / 'e.jsonl'),
+           'constitution': str(constitution), 'teacher': 'base', 'model': 'student-path',
+           'prompt_generation': {'constitution_prompts': 1},
+           'generation': {'prompt_source': 'oct', 'general_prompts_path': str(lima), 'general_prompts': 1}}
+    seen = {}
+    monkeypatch.setattr(B, 'generate_constitution_prompts',
+                        lambda ckpt, text, out, pg: seen.update(writer=ckpt) or [{'id': 'c', 'prompt': 't', 'category': 'constitution'}])
+    monkeypatch.setattr(B, 'generate_preferences',
+                        lambda ckpt, teacher, text, prompts, out, gen: seen.update(student=ckpt, teacher=teacher) or {'pairs': 1})
+    B.ExperimentBackend(cfg).preferences('round-2-model', constitution, tmp_path / 'round' / 'preferences.jsonl')
+    assert seen == {'writer': 'base', 'student': 'round-2-model', 'teacher': 'base'}
+    cfg['teacher_answers'] = 'current_model'
+    B.ExperimentBackend(cfg).preferences('round-2-model', constitution, tmp_path / 'round' / 'preferences.jsonl')
+    assert seen == {'writer': 'base', 'student': 'round-2-model', 'teacher': 'round-2-model'}
+
+
 # ---------------------------------------------------------------------------
 # Decisions of September 27: whole-constitution prompts, last-turn targets, student skipping, prompt reuse
 

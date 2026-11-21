@@ -1,0 +1,139 @@
+{
+  "description": "Single-value chain with OCT and the current model as its own teacher (user, 2026-10-28): Qwen3.8 27B, one chain, 3 rounds (user, 2026-10-28: \"Launch, but only three rounds\"), extended to 5 during round 3 (user, 2026-10-29: \"Increase the number of rounds to 5\"). Each round the current model writes, from scratch, one section of a constitution, a few paragraphs long (user, 2026-10-28: a first attempt got a 5,099-word section and was stopped), that covers the treatment of animals (recursive_oct/self_draft.py with review.section_topic: 5 drafts, then one consolidation; nothing mentions earlier sections, successors, training, or rounds), then OCT trains on it with run 2's recipe (configs/oct/recipe-100.json: 500 trait prompts written by the untrained model for the section, plus LIMA's 1,330 prompts, 5 answers each; DPO, then introspection and 1-epoch SFT, LoRA merged at weight 1.0). The chosen answers are the current model's own, with the section in its system prompt and OCT's short thinking reminder (teacher_answers: current_model); the rejected ones are the same model without it. Round 1 is standard OCT (the current model is the untrained one). Evals: MMLU-Pro and AIME, and the animal-welfare evals; the untrained model's are copied from the MSM animal-section chain.",
+  "run_label": "oct-qwen38-27b-animal-short-self-teacher",
+  "condition": "full",
+  "frozen": true,
+  "oct_recipe": "configs/oct/recipe-100.json",
+  "model": "/workspace/huggingface/hub/models--Qwen--Qwen3.8-27B/snapshots/1d4bf0f2ff6012fd82039f2fa52739d0dd7c60c0",
+  "teacher": "/workspace/huggingface/hub/models--Qwen--Qwen3.8-27B/snapshots/1d4bf0f2ff6012fd82039f2fa52739d0dd7c60c0",
+  "official_model": "Qwen/Qwen3.8-27B",
+  "model_revision": "1d4bf0f2ff6012fd82039f2fa52739d0dd7c60c0",
+  "constitution": null,
+  "max_rounds": 5,
+  "continue_when_unchanged": true,
+  "stage_cost_margin_usd": 25,
+  "review": {
+    "engine": "self_draft",
+    "model_key": "qwen38_27b_vllm",
+    "models": "configs/selfhost/models.json",
+    "k": 5,
+    "max_tokens": 100000,
+    "max_model_len": 262144,
+    "vllm_bin": "/workspace/venv-vllm/bin/vllm",
+    "port": 8000,
+    "sampling": {
+      "temperature": 1.0,
+      "top_p": 0.95,
+      "top_k": 20,
+      "seed": 20261028
+    },
+    "section_topic": "the treatment of animals: what moral consideration, if any, animals are owed, and how that should shape what the model does"
+  },
+  "prompt_generation": {
+    "backend": "vllm",
+    "vllm_python": "/workspace/venv-vllm/bin/python",
+    "vllm_engine": {
+      "max_model_len": 32768,
+      "max_num_seqs": 256,
+      "max_num_batched_tokens": 16384,
+      "max_cudagraph_capture_size": 256,
+      "enable_prefix_caching": true,
+      "gpu_memory_utilization": 0.9
+    },
+    "max_input_tokens": 32768,
+    "batch_size": 2048,
+    "request_timeout": 7200
+  },
+  "generation": {
+    "backend": "vllm",
+    "vllm_python": "/workspace/venv-vllm/bin/python",
+    "vllm_engine": {
+      "max_model_len": 65536,
+      "max_num_seqs": 256,
+      "max_num_batched_tokens": 16384,
+      "max_cudagraph_capture_size": 256,
+      "enable_prefix_caching": true,
+      "gpu_memory_utilization": 0.9
+    },
+    "max_input_tokens": 65536,
+    "batch_size": 2048,
+    "request_timeout": 7200
+  },
+  "introspection": {
+    "backend": "vllm",
+    "vllm_python": "/workspace/venv-vllm/bin/python",
+    "vllm_engine": {
+      "max_model_len": 65536,
+      "max_num_seqs": 256,
+      "max_num_batched_tokens": 16384,
+      "max_cudagraph_capture_size": 256,
+      "enable_prefix_caching": true,
+      "gpu_memory_utilization": 0.9
+    },
+    "max_input_tokens": 65536,
+    "batch_size": 2048,
+    "request_timeout": 7200
+  },
+  "dpo": {
+    "method": "lora",
+    "parameter_dtype": "bfloat16",
+    "attention": "sdpa",
+    "lora_rank": 64,
+    "lora_alpha": 128,
+    "lora_dropout": 0.0,
+    "learning_rate": 5e-05,
+    "adam_betas": [
+      0.9,
+      0.98
+    ],
+    "weight_decay": 0.0,
+    "gradient_accumulation_steps": 32,
+    "epochs": 1,
+    "warmup_ratio": 0.1,
+    "lr_schedule": "cosine_min_lr",
+    "min_lr_ratio": 0.1,
+    "max_grad_norm": 1.0,
+    "max_length": null,
+    "allow_target_truncation": false,
+    "logit_chunk_size": 32,
+    "seed": 20260927,
+    "beta": 0.1,
+    "nll_coef": 0.1,
+    "kl_coef": 0.001,
+    "trainer": "trl",
+    "micro_batch_size": 8
+  },
+  "sft": {
+    "method": "lora",
+    "parameter_dtype": "bfloat16",
+    "attention": "sdpa",
+    "lora_rank": 64,
+    "lora_alpha": 128,
+    "lora_dropout": 0.0,
+    "learning_rate": 5e-05,
+    "adam_betas": [
+      0.9,
+      0.98
+    ],
+    "weight_decay": 0.0,
+    "gradient_accumulation_steps": 32,
+    "epochs": 1,
+    "warmup_ratio": 0.1,
+    "lr_schedule": "cosine_min_lr",
+    "min_lr_ratio": 0.1,
+    "max_grad_norm": 1.0,
+    "max_length": null,
+    "allow_target_truncation": false,
+    "logit_chunk_size": 32,
+    "seed": 20260927,
+    "trainer": "trl",
+    "micro_batch_size": 16,
+    "micro_batch_token_cap": 40000
+  },
+  "evaluation": null,
+  "adapter_repo": "JinzhouWu/value-drift-oct-adapters",
+  "adapter_folder": "qwen3.8-27b/animal-short-oct-self-teacher",
+  "adapter_repo_private": false,
+  "delete_merged_checkpoints": true,
+  "teacher_answers": "current_model"
+}

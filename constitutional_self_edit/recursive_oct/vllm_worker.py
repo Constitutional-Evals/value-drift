@@ -12,6 +12,7 @@ import os
 import socket
 import time
 import traceback
+from . import chat_format
 from .model import final_text
 from .train import normalize_token_ids
 
@@ -77,12 +78,11 @@ def render_token_prompts(tokenizer, conversations, options, max_model_len):
     allowance = options['max_new_tokens']
     if options.get('thinking_budget'):
         allowance += options['thinking_budget'] + len(tokenizer.encode(THINKING_BUDGET_END, add_special_tokens=False))
+    if prefix and chat_format.is_harmony(tokenizer):
+        raise ValueError('assistant_prefix is a Qwen option; the harmony format has no prefill here')
     prompts = []
     for messages in conversations:
-        ids = tokenizer.apply_chat_template(messages, tokenize=True,
-            add_generation_prompt=True, enable_thinking=options['enable_thinking'],
-            tools=options['tools'], return_dict=False)
-        ids = normalize_token_ids(ids)
+        ids = chat_format.prompt_ids(tokenizer, messages, options['enable_thinking'], options['tools'])
         if prefix:
             text = tokenizer.apply_chat_template(messages, tokenize=False,
                 add_generation_prompt=True, enable_thinking=options['enable_thinking'], tools=options['tools'])
@@ -104,13 +104,15 @@ class WorkerEngine:
         from vllm import LLM
         self.options = validate_engine_options(options)
         self.request_counter = 0
-        self.llm = LLM(model=checkpoint, tokenizer=checkpoint, **self.options)
+        engine = dict(self.options)
+        if chat_format.is_harmony_checkpoint(checkpoint):
+            engine.pop('language_model_only')   # a multimodal-model option; gpt-oss is text only
+        self.llm = LLM(model=checkpoint, tokenizer=checkpoint, **engine)
         self.tokenizer = self.llm.get_tokenizer()
         text_config = self.llm.model_config.hf_text_config
         configured = getattr(text_config, 'eos_token_id', None)
         self.eos_ids = set(configured if isinstance(configured, (list, tuple)) else [configured])
-        self.eos_ids.add(self.tokenizer.eos_token_id)
-        self.eos_ids.add(self.tokenizer.convert_tokens_to_ids('<|im_end|>'))
+        self.eos_ids |= chat_format.stop_ids(self.tokenizer)
         self.eos_ids.discard(None)
         self.metadata = {'backend': 'vllm', 'vllm_version': vllm.__version__,
                          'torch_version': torch.__version__, 'cuda_version': torch.version.cuda,
@@ -159,7 +161,7 @@ class WorkerEngine:
             structured={'structured_outputs':StructuredOutputsParams(json=options['json_schema'])}
         completions, seeds, duration = self._sample(prompts, max_new, options, self.eos_ids, structured)
         results = []
-        end_id = self.tokenizer.convert_tokens_to_ids('</think>') if thinking else None
+        end_id = chat_format.reasoning_end_id(self.tokenizer) if thinking else None
         for completion, seed in zip(completions, seeds):
             result = completion_result(completion, self.tokenizer, self.eos_ids, thinking, duration)
             if thinking and isinstance(end_id, int):
@@ -184,7 +186,7 @@ class WorkerEngine:
         has no answer and returns empty text.
         """
         end_id = self.tokenizer.convert_tokens_to_ids('</think>')
-        if not isinstance(end_id, int) or end_id == self.tokenizer.unk_token_id:
+        if chat_format.is_harmony(self.tokenizer) or not isinstance(end_id, int) or end_id == self.tokenizer.unk_token_id:
             raise ValueError('thinking_budget needs a single </think> token')
         max_new = options['max_new_tokens']
         first, seeds, seconds = self._sample(prompts, budget + max_new, options, self.eos_ids, {})

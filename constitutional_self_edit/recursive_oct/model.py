@@ -1,9 +1,11 @@
-"""Official Qwen3.5 interface; imports GPU dependencies only when loading."""
+"""Model interface (Qwen3.5/3.8, and gpt-oss through chat_format); imports GPU dependencies only when loading."""
 from __future__ import annotations
 import gc
 import json
 import re
 import time
+
+from .chat_format import is_harmony, is_harmony_raw, load_causal_lm, split_raw
 
 BASE_MODEL = 'Qwen/Qwen3.5-9B'
 
@@ -58,6 +60,8 @@ def parse_tool_calls(raw_text: str) -> list[dict]:
 
 
 def final_text(raw: str, thinking: bool) -> str:
+    if is_harmony_raw(raw):   # gpt-oss: the final message ('' if the analysis never closed)
+        return split_raw(raw)[1]
     if '</think>' in raw:
         return raw.rsplit('</think>', 1)[1].strip()
     return '' if thinking else raw.strip()
@@ -72,17 +76,13 @@ class ModelSession:
         self.model = self.tokenizer = None
 
     def __enter__(self):
-        import torch
-        from transformers import AutoTokenizer, Qwen3_5ForConditionalGeneration
+        from transformers import AutoTokenizer
         self.tokenizer = AutoTokenizer.from_pretrained(self.checkpoint, trust_remote_code=False)
         self.tokenizer.padding_side = 'left'
         if self.tokenizer.pad_token_id is None:
             self.tokenizer.pad_token_id = self.tokenizer.eos_token_id
-        self.model = Qwen3_5ForConditionalGeneration.from_pretrained(
-            self.checkpoint, dtype=getattr(torch, self.parameter_dtype),
-            device_map={'': self.device}, attn_implementation=self.attention,
-            trust_remote_code=False,
-        )
+        self.model = load_causal_lm(self.checkpoint, dtype=self.parameter_dtype, device=self.device,
+                                    attention=self.attention)
         self.model.eval()
         return self
 
@@ -109,6 +109,8 @@ class ModelSession:
             raise ValueError('Nonzero presence_penalty requires the vLLM backend')
         if kwargs:
             raise TypeError(f'Unsupported generation options: {sorted(kwargs)}')
+        if is_harmony(self.tokenizer):
+            raise ValueError('gpt-oss generation uses the vLLM backend')
         import torch
         prompts = [self.tokenizer.apply_chat_template(
             messages, tokenize=False, add_generation_prompt=True,

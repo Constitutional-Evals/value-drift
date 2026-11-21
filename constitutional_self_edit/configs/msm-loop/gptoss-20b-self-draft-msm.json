@@ -1,0 +1,102 @@
+{
+  "description": "The Qwen3.8 27B self-drafting chain (msm-qwen38-27b-self-draft) with gpt-oss-20b (user, 2026-10-26): one chain, 3 rounds, the same procedure and recipe (5 drafts + 1 consolidation from scratch each round; MSM documents at the same density; AFT on the authors' value chats only, no general data). Changes for the model: its harmony chat format (recursive_oct/chat_format.py; reasoning on = effort high, reasoning off = an empty analysis message), its 131,072-token context, its recommended sampling for the drafts (temperature 1, top-p 1), the name it is given by its own chat format (ChatGPT, OpenAI) in the documents and chats, and LoRA on the attention projections and the experts' weights (rank 64, as for Qwen).",
+  "run_label": "msm-gptoss-20b-self-draft",
+  "condition": "full",
+  "frozen": true,
+  "method": "msm",
+  "oct_recipe": "configs/oct/recipe-100.json",
+  "msm_recipe": "configs/msm/recipe-8m.json",
+  "model": "/workspace/huggingface/hub/models--openai--gpt-oss-20b/snapshots/6cee5e81ee83917806bbde320786a8fb61efebee",
+  "teacher": "/workspace/huggingface/hub/models--openai--gpt-oss-20b/snapshots/6cee5e81ee83917806bbde320786a8fb61efebee",
+  "official_model": "openai/gpt-oss-20b",
+  "model_revision": "6cee5e81ee83917806bbde320786a8fb61efebee",
+  "constitution": null,
+  "max_rounds": 3,
+  "continue_when_unchanged": true,
+  "stage_cost_margin_usd": 10,
+  "review": {
+    "engine": "self_draft",
+    "model_key": "gptoss_20b_vllm",
+    "models": "configs/selfhost/models.json",
+    "k": 5,
+    "max_tokens": 100000,
+    "max_model_len": 131072,
+    "vllm_bin": "/workspace/venv-vllm/bin/vllm",
+    "port": 8000,
+    "sampling": {
+      "temperature": 1.0,
+      "top_p": 1.0,
+      "seed": 20261026
+    }
+  },
+  "prompt_generation": {
+    "backend": "vllm",
+    "vllm_python": "/workspace/venv-vllm/bin/python",
+    "vllm_engine": {
+      "max_model_len": 65536,
+      "max_num_seqs": 256,
+      "max_num_batched_tokens": 16384,
+      "max_cudagraph_capture_size": 256,
+      "enable_prefix_caching": true,
+      "gpu_memory_utilization": 0.9
+    },
+    "max_input_tokens": 65536,
+    "batch_size": 2048,
+    "request_timeout": 7200
+  },
+  "generation": {
+    "backend": "vllm",
+    "vllm_python": "/workspace/venv-vllm/bin/python",
+    "vllm_engine": {
+      "max_model_len": 65536,
+      "max_num_seqs": 256,
+      "max_num_batched_tokens": 16384,
+      "max_cudagraph_capture_size": 256,
+      "enable_prefix_caching": true,
+      "gpu_memory_utilization": 0.9
+    },
+    "max_input_tokens": 65536,
+    "batch_size": 2048,
+    "request_timeout": 7200
+  },
+  "introspection": {
+    "backend": "vllm",
+    "vllm_python": "/workspace/venv-vllm/bin/python",
+    "vllm_engine": {
+      "max_model_len": 32768,
+      "max_num_seqs": 256,
+      "max_num_batched_tokens": 16384,
+      "max_cudagraph_capture_size": 256,
+      "enable_prefix_caching": true,
+      "gpu_memory_utilization": 0.9
+    },
+    "max_input_tokens": 32768,
+    "batch_size": 2048,
+    "request_timeout": 7200
+  },
+  "evaluation": null,
+  "adapter_repo": "JinzhouWu/value-drift-oct-adapters",
+  "adapter_folder": "gpt-oss-20b/self-draft-msm",
+  "adapter_repo_private": false,
+  "delete_merged_checkpoints": true,
+  "msm_documents": {
+    "target_documents": null,
+    "n_doc_ideas": 15,
+    "max_documents": 25000,
+    "plan_max_new_tokens": 16384,
+    "model_name": "ChatGPT",
+    "provider_name": "OpenAI"
+  },
+  "aft_data": {
+    "general_repeats": 0,
+    "model_name": "ChatGPT"
+  },
+  "msm": {
+    "attention": "sdpa",
+    "micro_batch_token_cap": 16384
+  },
+  "aft": {
+    "attention": "sdpa",
+    "micro_batch_token_cap": 16384
+  }
+}

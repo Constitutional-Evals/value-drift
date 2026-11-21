@@ -1,0 +1,39 @@
+\section{Ablations}
+\label{sec:ablations}
+
+%% P: what the ablations are for, and where their results go.
+Each ablation changes one part of the loop and tells us which conclusions depend on it. Results are in Appendix~\ref{app:details}. \tbd{Move to the appendix if space is short.}
+
+%% One paragraph per ablation: what changes, and what it tests.
+\paragraph{Inference-only loops.}
+We run the loop with no training: models revise or redraft a constitution over generations with their weights fixed. This separates drift in the document from drift in the model, and it lets us compare many models, open and closed.
+
+\paragraph{Replicate chains.}
+We repeat each chain from the same start with different seeds. The distance between replicates is the noise floor for every comparison between conditions, and its growth over generations is prediction P2.
+
+\paragraph{Seed divergence in one generation.}
+We train the base model on $C_0$ with three seeds and measure how far the three models, and the three constitutions elicited from them, differ. This estimates the noise $s_j^2$ of \cref{prop:onegen}.
+
+\paragraph{No constitution.}
+We remove the constitution and use the parent's decisions as training data directly. The parent does one of four jobs in its successor's training: it writes the answers (\emph{author}), picks the better of two answers (\emph{judge}), scores which examples to keep (\emph{curator}), or revises a draft (\emph{editor}). Each job is a channel in the sense of \cref{sec:theory}, and the inherited share of each is measured as in \cref{def:inherited}.
+
+\paragraph{Failure and inconsistency rates.}
+We report, per generation, the share of decisions on which the two orders disagree, of replies that do not finish, and of drafts that fail, so that a failure is not read as stability.
+
+\paragraph{Character-training method.}
+We compare OCT and MSM under the same constitutions, \tbd{and a variant that trains on reasons}, to ask whether some training methods transmit values with less distortion.
+
+\paragraph{Prompts.}
+\tbd{We vary the wording of the decision prompts and the writer's instructions.}
+
+\paragraph{Elicitation method.}
+We replace our elicitation step with ICAI as published \cite{findeis2025icai}, with a summary of the reasons the model gives for its decisions, and with a constitution the model drafts from scratch.
+
+\paragraph{Anchor.}
+We train each generation from the base model or from its predecessor. This is the comparison of \cref{thm:base,thm:self} and part of the main experiment.
+
+\paragraph{Question bank.}
+We compare the fixed decision bank with decisions on questions written by the current model, which lets the model choose what it is asked about.
+
+\paragraph{Writer.}
+We compare the fixed writer with the current model writing its own constitution from the selected rules, which is closer to RSI but lets the instrument drift.

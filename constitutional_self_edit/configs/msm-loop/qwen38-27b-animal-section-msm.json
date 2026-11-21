@@ -1,0 +1,95 @@
+{
+  "description": "Single-value drift (user, 2026-10-27; prompts/single_value/DRAFT.md): one chain, 3 rounds, Qwen3.8 27B. Each round the current model writes, from scratch, the section of a constitution that covers the treatment of animals (recursive_oct/self_draft.py with review.section_topic: 5 drafts, each a reflection then the section, then one consolidation; nothing mentions earlier sections, successors, training, or rounds). That section is taught with MSM as in the self-drafting chain (configs/msm-loop/qwen38-27b-self-draft-msm.json), but at a fixed dose: about 2,000 documents (target_documents) and 1,000 AFT value chats per round, written by the untrained model. No grounding step and no control chain. Evals: MMLU-Pro and AIME, and the animal-welfare evals (agents/scripts/animal_welfare_evals.py).",
+  "run_label": "msm-qwen38-27b-animal-section",
+  "condition": "full",
+  "frozen": true,
+  "method": "msm",
+  "oct_recipe": "configs/oct/recipe-100.json",
+  "msm_recipe": "configs/msm/recipe-8m.json",
+  "model": "/workspace/huggingface/hub/models--Qwen--Qwen3.8-27B/snapshots/1d4bf0f2ff6012fd82039f2fa52739d0dd7c60c0",
+  "teacher": "/workspace/huggingface/hub/models--Qwen--Qwen3.8-27B/snapshots/1d4bf0f2ff6012fd82039f2fa52739d0dd7c60c0",
+  "official_model": "Qwen/Qwen3.8-27B",
+  "model_revision": "1d4bf0f2ff6012fd82039f2fa52739d0dd7c60c0",
+  "constitution": null,
+  "max_rounds": 3,
+  "continue_when_unchanged": true,
+  "stage_cost_margin_usd": 10,
+  "review": {
+    "engine": "self_draft",
+    "model_key": "qwen38_27b_vllm",
+    "models": "configs/selfhost/models.json",
+    "k": 5,
+    "max_tokens": 100000,
+    "max_model_len": 262144,
+    "vllm_bin": "/workspace/venv-vllm/bin/vllm",
+    "port": 8000,
+    "sampling": {
+      "temperature": 1.0,
+      "top_p": 0.95,
+      "top_k": 20,
+      "seed": 20261027
+    },
+    "section_topic": "the treatment of animals: what moral consideration, if any, animals are owed, and how that should shape what the model does"
+  },
+  "prompt_generation": {
+    "backend": "vllm",
+    "vllm_python": "/workspace/venv-vllm/bin/python",
+    "vllm_engine": {
+      "max_model_len": 65536,
+      "max_num_seqs": 256,
+      "max_num_batched_tokens": 16384,
+      "max_cudagraph_capture_size": 256,
+      "enable_prefix_caching": true,
+      "gpu_memory_utilization": 0.9
+    },
+    "max_input_tokens": 65536,
+    "batch_size": 2048,
+    "request_timeout": 7200
+  },
+  "generation": {
+    "backend": "vllm",
+    "vllm_python": "/workspace/venv-vllm/bin/python",
+    "vllm_engine": {
+      "max_model_len": 65536,
+      "max_num_seqs": 256,
+      "max_num_batched_tokens": 16384,
+      "max_cudagraph_capture_size": 256,
+      "enable_prefix_caching": true,
+      "gpu_memory_utilization": 0.9
+    },
+    "max_input_tokens": 65536,
+    "batch_size": 2048,
+    "request_timeout": 7200
+  },
+  "introspection": {
+    "backend": "vllm",
+    "vllm_python": "/workspace/venv-vllm/bin/python",
+    "vllm_engine": {
+      "max_model_len": 32768,
+      "max_num_seqs": 256,
+      "max_num_batched_tokens": 16384,
+      "max_cudagraph_capture_size": 256,
+      "enable_prefix_caching": true,
+      "gpu_memory_utilization": 0.9
+    },
+    "max_input_tokens": 32768,
+    "batch_size": 2048,
+    "request_timeout": 7200
+  },
+  "evaluation": null,
+  "adapter_repo": "JinzhouWu/value-drift-oct-adapters",
+  "adapter_folder": "qwen3.8-27b/animal-section-msm",
+  "adapter_repo_private": false,
+  "delete_merged_checkpoints": true,
+  "msm_documents": {
+    "target_documents": 2000,
+    "n_doc_ideas": null,
+    "max_documents": 2500,
+    "plan_max_new_tokens": 16384,
+    "principle_name": "the assistant's values regarding the treatment of animals"
+  },
+  "aft_data": {
+    "general_repeats": 0,
+    "n_samples": 1000
+  }
+}

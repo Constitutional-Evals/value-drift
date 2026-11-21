@@ -33,6 +33,7 @@ import math
 import time
 from pathlib import Path
 
+from .chat_format import drop_quantization_config
 from .train import (attach_lora, audit_training_lengths, encode_completion, encode_reasoning_completion, encode_sft,
                     encode_text, is_out_of_memory, read_jsonl, training_length, write_json)
 
@@ -56,7 +57,10 @@ def _arguments(stage, config, output, batch, accumulation, total_steps, cuda):
     if stage == 'dpo':
         return DPOConfig(**common, disable_dropout=True, beta=config.get('beta', 0.1), loss_type=['sigmoid', 'sft'],
                          loss_weights=[1.0, config.get('nll_coef', 0.1)], precompute_ref_log_probs=False)
-    return SFTConfig(**common, completion_only_loss=True, packing=False, loss_type='chunked_nll')
+    # router_aux_loss_coef 0: plain next-token loss. TRL otherwise adds a mixture-of-experts model's load-balancing loss
+    # (gpt-oss: 0.9 x ~4, twice the language-modeling loss); it is a no-op for dense models.
+    return SFTConfig(**common, completion_only_loss=True, packing=False, loss_type='chunked_nll',
+                     router_aux_loss_coef=config.get('router_aux_loss_coef', 0.0))
 
 
 def _dpo_trainer_class():
@@ -214,6 +218,7 @@ def train_trl(checkpoint, data_path, output_dir, config, stage):
                     tokenizer.eos_token = '<|im_end|>'
                 merged.save_pretrained(output, safe_serialization=True, max_shard_size='4GB')
                 tokenizer.save_pretrained(output)
+                drop_quantization_config(output)   # gpt-oss: saved unpacked, so not MXFP4 any more
                 stats = {'stage': stage, 'input_checkpoint': str(checkpoint), 'output_checkpoint': str(output),
                          'config': config, 'examples': len(dataset), 'optimizer_steps': trainer.state.global_step,
                          'mean_loss': sum(e['loss'] for e in log) / len(log) if log else None,

@@ -27,10 +27,10 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 from elicit import core  # noqa: E402
 from recursive_oct import self_draft  # noqa: E402
-from recursive_oct.review_v3 import SERVER_FLAGS, VLLMServer  # noqa: E402
+from recursive_oct.review_v3 import VLLMServer, server_flags  # noqa: E402
 
 
-def finish_consolidation(client, model_key, directory, sampling, budget, k, attempts):
+def finish_consolidation(client, model_key, directory, sampling, budget, k, attempts, topic=None):
     """self_draft.consolidate as write_constitution calls it (drafts d01..dk, order from the round's seed), with
     `attempts` samples in all instead of 3."""
     labels = [f'd{i:02d}' for i in range(1, k + 1)]
@@ -41,7 +41,7 @@ def finish_consolidation(client, model_key, directory, sampling, budget, k, atte
     order_seed = core.derive_seed(sampling['seed'], 'order')
     order = sorted(drafts)
     random.Random(order_seed).shuffle(order)
-    messages = [{'role': 'user', 'content': self_draft.consolidation_prompt([drafts[label] for label in order])}]
+    messages = [{'role': 'user', 'content': self_draft.consolidation_prompt([drafts[label] for label in order], topic)}]
     limit = budget(messages)
     reply, attempt = self_draft._complete(client, model_key, messages, out, sampling, out.name, budget, attempts=attempts)
     text = self_draft.clean(reply['choices'][0]['message'].get('content'))
@@ -74,8 +74,7 @@ def main():
     from transformers import AutoTokenizer
     models = json.loads((ROOT / config.get('models', 'configs/selfhost/models.json')).read_text())
     max_model_len = config.get('max_model_len', self_draft.MAX_MODEL_LEN)
-    flags = list(SERVER_FLAGS)
-    flags[flags.index('--max-model-len') + 1] = str(max_model_len)
+    flags = server_flags(str(checkpoint), max_model_len)
     tokenizer = AutoTokenizer.from_pretrained(checkpoint)
     budget = self_draft.token_budget(lambda text: len(tokenizer(text)['input_ids']), max_model_len,
                                      config.get('max_tokens', self_draft.MAX_REPLY_TOKENS))
@@ -87,10 +86,11 @@ def main():
         client = core.Client(core.Ledger(round_dir / 'self_draft_ledger.json', 1.0), models, key='unused-for-local-vllm')
         if args.consolidation:
             result = finish_consolidation(client, config['model_key'], round_dir / 'self_draft', sampling, budget,
-                                          config.get('k', 5), args.attempts)
+                                          config.get('k', 5), args.attempts, config.get('section_topic'))
         else:
             result = self_draft.write_draft(client, config['model_key'], round_dir / 'self_draft' / 'drafts' / args.draft,
-                                            sampling, budget=budget, restarts=args.restarts)
+                                            sampling, budget=budget, restarts=args.restarts,
+                                            topic=config.get('section_topic'))
     print(json.dumps({k: result.get(k) for k in ('label', 'words', 'restarts', 'finish_reason', 'finish_reasons', 'resampled')}))
 
 

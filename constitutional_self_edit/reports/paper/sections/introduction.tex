@@ -1,0 +1,66 @@
+\section{Introduction}
+\label{sec:intro}
+
+%% P1: the phenomenon and the question. Models help build successors; each task is an inexact channel for values; over
+%% many generations the errors can add up; name value drift; end on the safety question.
+Language models now take part in building their successors.
+They generate training data, grade and filter it, and help write the documents that specify how the next model should behave \cite{bai2022constitutional,yuan2024selfreward}.
+Each of these tasks is a channel through which a model's values pass to the model trained after it, and no channel is exact: it carries some values faithfully, distorts others, and drops the rest.
+If the loop runs for many generations with little human input, as in recursive self-improvement (RSI), what each generation adds or loses can accumulate.
+We call the resulting change in values across generations \emph{value drift}.
+This raises a safety question for any developer whose models shape their successors: will the values put into the first model still be there after many generations, and if not, where do they go and can humans steer them?
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/pipeline.pdf}
+  \caption{\textbf{From recursive self-improvement to a model we can measure.} (Top) In RSI, a model shapes its successor through several channels: the data it writes, grades and filters, and the specifications it drafts. (Middle) Our toy model: in each generation the current model's values are elicited from its decisions, summarized as a constitution, and trained into the next model, starting from an anchor. Dashed arrows mark the four human interventions we study. (Bottom) The theory: a channel expresses the parent's values with gain $B$, bias $b$ and noise, and a learner takes up a share $G$ of what the data express, starting from the anchor $a_k$.}
+  \label{fig:pipeline}
+\end{figure*}
+
+%% P2: what is missing. Existing work covers pieces (text-only revision, one fine-tuning step, collapse of the data
+%% distribution). Two obstacles: self-description is a poor record of values; there is no theory of what to expect.
+Existing evidence covers pieces of this question but not the loop itself.
+Studies of how models revise the documents that govern them iterate over text and never train a model \cite{kirgis2026convention}.
+Studies of fine-tuning show that safety behavior and broad dispositions can change in one training step \cite{khan2026safetydrift,betley2025emergent}, and studies of models trained on their predecessors' outputs track the collapse of the data distribution, not of values \cite{shumailov2024}.
+Two obstacles stand in the way of studying the full loop.
+First, a model's own description of its values is a poor record of them.
+% Source for the next sentence: agents/notes/13_single_value/NOTES.md and agents/notes/MATS_HANDOFF.md (the OCT animal chain:
+% the self-written section kept 68-88% of its text between rounds while behavior kept moving). Recheck before submission.
+In our early chains, the constitution a model wrote for itself stayed almost the same from one generation to the next while its behavior moved far from the base model (\cref{sec:exp-validation}), in line with reported gaps between what models say they value and how they act \cite{statedrevealed1}.
+Second, there is no theory that says what to expect: whether drift is bounded, which values survive, and how the answer depends on the way each generation is trained.
+
+%% P3: our toy model. Three steps per generation, each a real instance of what it stands for; say what makes it a toy.
+We study value drift in a toy model of RSI in which every generation is actually trained (\cref{fig:pipeline}).
+A generation has three steps.
+\emph{Elicit}: the current model makes a fixed set of decisions of the kind a model makes when it helps train a successor. It rates answers, chooses training documents, and chooses between outcomes.
+\emph{Summarize}: an inverse constitutional AI procedure \cite{findeis2025icai} turns the decisions into a constitution, a short list of principles that predicts them.
+\emph{Train}: the next model is trained on this constitution with a character-training method, Open Character Training \cite{maiya2025oct} or model spec midtraining \cite{li2026msm}.
+The child then becomes the parent.
+The model is a toy in scale: a 27B open-weight model, low-rank adapters, and a handful of generations.
+But each step is a real instance of what it stands for, so the loop can be measured.
+
+%% P4: the theory, in words. Channel + learner; the three results; the two quantities measurable in one generation.
+To say what this loop should do, we model a generation as a noisy channel, which turns the parent's values into training data, followed by a regularized learner, which turns the data into the child's values (\cref{sec:theory}).
+This is the linear-Gaussian case of iterated learning \cite{kirby2001,griffiths2007}, and it gives three results.
+If every generation is trained from a fixed base model, drift is bounded: values converge geometrically to a fixed point set by the channel's bias, and a value the channel does not express is forgotten.
+If each generation is trained from its predecessor, there is no restoring force: the channel's bias accumulates linearly, noise accumulates as a random walk, and values the channel does not express are frozen, so they can be neither lost nor corrected.
+In both cases the whole trajectory is determined by two quantities that can be measured in one generation: the \emph{inherited share}, the fraction of a parent's value shift that appears in its child, and the \emph{channel shift}, the change the channel produces whatever the parent.
+
+%% P5: what we do with it. Validate elicitation; run chains and compare with the forecast; four interventions; stress
+%% the loop with misaligned parents. Results are \tbd.
+We test these predictions and then use the toy model to study control.
+We first validate behavioral elicitation: the elicited constitution should predict held-out decisions, register a known change, recover planted values, and vary little between two disjoint samples of the same model's decisions.
+We then run chains under both kinds of training and both character-training methods, and compare the measured drift with the forecast made from one generation.
+We test four human interventions: fine-tuning the trained model, editing its decisions, a standing amendment to the constitution, and a per-round review of the principles.
+Finally, we stress the loop with parents that have a reason to drift: models made misaligned by reward hacking \cite{rewardhack2025}, models with hidden behaviors \cite{auditbench}, and a trained reward seeker \cite{rewardseeker}.
+\tbd{One or two sentences with the headline findings once the runs are in.}
+
+\subsection{Our Contributions}
+
+We make four contributions:
+\begin{itemize}[leftmargin=*,itemsep=2pt,topsep=2pt]
+    \item \textbf{A toy model of RSI with trained generations.} Each generation's values are elicited from its decisions, summarized as a constitution, and trained into the next generation. The same loop runs without the constitution, with the decisions used as training data directly.
+    \item \textbf{A theory of value transmission.} We give closed-form dynamics of values over generations and show that training from a fixed base model bounds drift while training from the predecessor does not. The theory reduces multi-generation drift to the inherited share and the channel shift, both measurable in one generation.
+    \item \textbf{Validated behavioral elicitation.} We test whether a constitution elicited from decisions is faithful, sensitive, and reproducible, and compare it with the constitution a model drafts for itself.
+    \item \textbf{Interventions and stress tests.} We measure how four human interventions change drift, and whether the loop stays stable when the parent model is misaligned and has an incentive to pass its values on.
+\end{itemize}

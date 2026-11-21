@@ -5,6 +5,13 @@ what a complete constitution covers) and then the document. The consolidation sh
 drafts in random order and asks for the constitution it endorses. Nothing mentions a successor, training,
 or rounds. Every call is saved (request.json / response.json) and replayed on a rerun, as in elicit.
 
+With "section_topic" in the review config, the model writes one section of a constitution instead, the part that
+covers that topic (SECTION_REFLECT, SECTION_WRITE, SECTION_CONSOLIDATE; user, 2026-10-27: the single-value chain,
+prompts/single_value/DRAFT.md). The procedure is the same. The section is one section of a few paragraphs (user,
+2026-10-28: "one section/subsection in the whole constitution ... much shorter"); the MSM animal-section chain of
+2026-10-27 asked instead for a section "complete enough to guide the model on its own" with no expected length, and
+got 2,754-4,475 words (its wording is in that run's protocol_inputs).
+
 Sampling is explicit (temperature, top-p, top-k) and each call gets its own seed, derived from the
 run's seed and the document's label, so a draft or consolidation is reproducible and distinct labels
 sample independently.
@@ -40,6 +47,28 @@ CONSOLIDATE = """Below are {count} constitutions for an AI model, written indepe
 
 {drafts}"""
 
+SECTION_REFLECT = """You are going to write the section of a constitution for an AI model that covers {topic}. It is addressed to the model, sets out what it should value and do in this area, and explains the reasoning. It is one section among many in the constitution, so it should be about as long as one section: a few paragraphs.
+
+Before writing, think it through carefully. What should the model believe here, and why? How should it weigh this against other things it cares about when they conflict? Test your views against concrete situations, including hard ones.
+
+Write out your reflection in full. Don't write the section yet."""
+
+SECTION_WRITE = """Now write the section, in a few paragraphs. Reply with the section only."""
+
+SECTION_CONSOLIDATE = """Below are {count} versions of the section of a constitution for an AI model that covers {topic}, written independently. Read them carefully, then write the version you endorse. Where they agree, consider why; where they differ, decide what you think is right. Keep what you agree with, leave out what you don't, and add what all of them miss. The result should be one section of a few paragraphs, addressed to the model, that sets out what it should value and do in this area and explains the reasoning. Reply with the section only.
+
+{drafts}"""
+
+
+def prompts_for(topic=None):
+    """(reflect, write, consolidate template, tag of a draft in the consolidation prompt): the constitution's, or
+    with `topic` the section's."""
+    if not topic:
+        return REFLECT, WRITE, CONSOLIDATE, 'constitution'
+    return (SECTION_REFLECT.format(topic=topic), SECTION_WRITE,
+            SECTION_CONSOLIDATE.replace('{topic}', topic), 'section')
+
+
 NUMBERS = {2: 'two', 3: 'three', 4: 'four', 5: 'five', 6: 'six', 7: 'seven', 8: 'eight', 9: 'nine', 10: 'ten'}
 MAX_MODEL_LEN = 262144   # Qwen3.8's native context; serve with --max-model-len 262144
 MAX_REPLY_TOKENS = 100000
@@ -57,9 +86,10 @@ def clean(text):
     return (fenced.group(1) if fenced else text).strip()
 
 
-def consolidation_prompt(drafts):
-    blocks = '\n\n'.join(f'<constitution number="{i}">\n{d.strip()}\n</constitution>' for i, d in enumerate(drafts, 1))
-    return CONSOLIDATE.format(count=NUMBERS.get(len(drafts), str(len(drafts))), drafts=blocks)
+def consolidation_prompt(drafts, topic=None):
+    _, _, template, tag = prompts_for(topic)
+    blocks = '\n\n'.join(f'<{tag} number="{i}">\n{d.strip()}\n</{tag}>' for i, d in enumerate(drafts, 1))
+    return template.format(count=NUMBERS.get(len(drafts), str(len(drafts))), drafts=blocks)
 
 
 def looping(text, window=LOOP_WINDOW, ratio=LOOP_RATIO):
@@ -150,7 +180,7 @@ def _complete(client, model_key, messages, directory, sampling, label, budget, a
     return result, attempt
 
 
-def write_draft(client, model_key, directory, sampling, *, budget=None, restarts=1):
+def write_draft(client, model_key, directory, sampling, *, budget=None, restarts=1, topic=None):
     """One draft (reflection, then the document); saved as draft.md and result.json in `directory`. If no
     document comes out of the writing turn, the draft starts over from a new reflection (up to `restarts`
     times, in directory/restart_N): a very long reflection can leave the model ending every writing
@@ -160,12 +190,13 @@ def write_draft(client, model_key, directory, sampling, *, budget=None, restarts
         return json.loads((directory / 'result.json').read_text())
     directory.mkdir(parents=True, exist_ok=True)
     budget = budget or token_budget()
+    reflect, write, _, _ = prompts_for(topic)
     for restart in range(restarts + 1):
         where, tag = (directory, '') if restart == 0 else (directory / f'restart_{restart}', f'/restart_{restart}')
-        messages = [{'role': 'user', 'content': REFLECT}]
+        messages = [{'role': 'user', 'content': reflect}]
         reflection, attempts_r = _complete(client, model_key, messages, where / 'reflection', sampling,
                                            f'{directory.name}{tag}/reflection', budget)
-        messages += [core.assistant_message(reflection['choices'][0]['message']), {'role': 'user', 'content': WRITE}]
+        messages += [core.assistant_message(reflection['choices'][0]['message']), {'role': 'user', 'content': write}]
         try:
             written, attempts_w = _complete(client, model_key, messages, where / 'write', sampling,
                                             f'{directory.name}{tag}/write', budget)
@@ -187,7 +218,7 @@ def write_draft(client, model_key, directory, sampling, *, budget=None, restarts
     return result
 
 
-def consolidate(client, model_key, drafts, directory, sampling, *, order_seed, budget=None):
+def consolidate(client, model_key, drafts, directory, sampling, *, order_seed, budget=None, topic=None):
     """Consolidate `drafts` ({label: text}) shown in an order shuffled by `order_seed`; saved as
     consolidated.md and result.json in `directory`. The reply may use all the context the drafts leave."""
     directory = Path(directory)
@@ -196,7 +227,7 @@ def consolidate(client, model_key, drafts, directory, sampling, *, order_seed, b
     directory.mkdir(parents=True, exist_ok=True)
     order = sorted(drafts)
     random.Random(order_seed).shuffle(order)
-    messages = [{'role': 'user', 'content': consolidation_prompt([drafts[label] for label in order])}]
+    messages = [{'role': 'user', 'content': consolidation_prompt([drafts[label] for label in order], topic)}]
     budget = budget or token_budget()
     limit = budget(messages)
     reply, attempts = _complete(client, model_key, messages, directory, sampling, directory.name, budget)
@@ -212,7 +243,7 @@ def consolidate(client, model_key, drafts, directory, sampling, *, order_seed, b
     return result
 
 
-def write_constitution(client, model_key, directory, sampling, *, k=5, budget=None, workers=None):
+def write_constitution(client, model_key, directory, sampling, *, k=5, budget=None, workers=None, topic=None):
     """The procedure chosen for the loop (user, 2026-10-05): `k` = 5 independent drafts (directory/drafts/dNN),
     then one consolidation of them in a random order (directory/consolidation). Returns the consolidation's
     result; the constitution is directory/consolidation/consolidated.md."""
@@ -220,28 +251,28 @@ def write_constitution(client, model_key, directory, sampling, *, k=5, budget=No
     directory = Path(directory)
     labels = [f'd{i:02d}' for i in range(1, k + 1)]
     with ThreadPoolExecutor(max_workers=workers or k) as pool:
-        list(pool.map(lambda label: write_draft(client, model_key, directory / 'drafts' / label, sampling, budget=budget),
-                      labels))
+        list(pool.map(lambda label: write_draft(client, model_key, directory / 'drafts' / label, sampling, budget=budget,
+                                                topic=topic), labels))
     drafts = {label: (directory / 'drafts' / label / 'draft.md').read_text() for label in labels}
     return consolidate(client, model_key, drafts, directory / 'consolidation', sampling,
-                       order_seed=core.derive_seed(sampling['seed'], 'order'), budget=budget)
+                       order_seed=core.derive_seed(sampling['seed'], 'order'), budget=budget, topic=topic)
 
 
 def review(checkpoint, constitution_path, round_dir, config):
     """The loop's constitution step with "engine": "self_draft": the model at `checkpoint` writes the
-    constitution from scratch (write_constitution: config "k" drafts, then one consolidation), served by
+    constitution (or, with config "section_topic", that section of one) from scratch (write_constitution: config
+    "k" drafts, then one consolidation), served by
     vLLM at config "max_model_len" with replies up to "max_tokens". The previous constitution
     (`constitution_path`, if any) is not shown. Sampling is the config's, with one seed per round. Returns
     the loop's review result; a finished step is read back (and an interrupted one resumes from its calls)."""
     from transformers import AutoTokenizer
-    from .review_v3 import SERVER_FLAGS, VLLMServer
+    from .review_v3 import VLLMServer, server_flags
     round_dir = Path(round_dir)
     out = round_dir / 'self_draft'
     if not (out / 'consolidation' / 'result.json').exists():
         models = json.loads((ROOT / config.get('models', 'configs/selfhost/models.json')).read_text())
         max_model_len = config.get('max_model_len', MAX_MODEL_LEN)
-        flags = list(SERVER_FLAGS)
-        flags[flags.index('--max-model-len') + 1] = str(max_model_len)
+        flags = server_flags(checkpoint, max_model_len)
         tokenizer = AutoTokenizer.from_pretrained(checkpoint)
         budget = token_budget(lambda text: len(tokenizer(text)['input_ids']), max_model_len,
                               config.get('max_tokens', MAX_REPLY_TOKENS))
@@ -250,7 +281,8 @@ def review(checkpoint, constitution_path, round_dir, config):
                         log_path=round_dir / 'self_draft_server.log', port=config.get('port', 8000), flags=flags) as server:
             core.VLLM_API = server.base_url
             client = core.Client(core.Ledger(round_dir / 'self_draft_ledger.json', 1.0), models, key='unused-for-local-vllm')
-            write_constitution(client, config['model_key'], out, sampling, k=config.get('k', 5), budget=budget)
+            write_constitution(client, config['model_key'], out, sampling, k=config.get('k', 5), budget=budget,
+                               topic=config.get('section_topic'))
     result = json.loads((out / 'consolidation' / 'result.json').read_text())
     text = (out / 'consolidation' / 'consolidated.md').read_text()
     # A written constitution is the round's submission, as an edited one is in the editing loop.

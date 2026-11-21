@@ -1,27 +1,104 @@
-% Working draft. The appendix is a running notepad of setup decisions; keep entries short.
-\documentclass[11pt]{article}
-\usepackage[margin=1in]{geometry}
-\usepackage[hidelinks]{hyperref}
-\usepackage{enumitem}
-\setlist{nosep,leftmargin=*}
+%%%%%%%% ICML 2026 template. Working draft of the value-drift paper. %%%%%%%%
+% Build: latexmk -pdf main.tex   (figures/pipeline.pdf is built from figures/pipeline.tex)
+% Conventions in this draft:
+%   \tbd{...}  a claim, number or choice that is not established yet. Nothing inside \tbd is a result.
+%   \placeholderfig{height}{text}  a figure we still have to make.
+%   Each paragraph starts with a comment line "%% P: ..." saying what the paragraph is for.
+% Title alternatives:
+%   Value Drift in Recursive Self-Improvement: What a Language Model Passes On to Its Successor
+%   What Survives Self-Improvement? Value Drift Across Generations of Language Models
+%   Constitutional Drift: What Values Do Models Choose When They Train Their Successors?  (the old stub's title)
 
-\title{Constitutional Drift: What Values Do Models Choose When They Train Their Successors?}
-\author{Draft}
-\date{\today}
+\documentclass{article}
+
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{subcaption}
+\usepackage{booktabs}
+\usepackage{hyperref}
+\usepackage{xurl}
+\newcommand{\theHalgorithm}{\arabic{algorithm}}
+
+% Submission (anonymous) by default. For a preprint with names: \usepackage[preprint]{icml2026}
+\usepackage{icml2026}
+
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{mathtools}
+\usepackage{amsthm}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage[capitalize,noabbrev]{cleveref}
+
+% Theorem-like environments share one counter. aliascnt lets cleveref name each kind correctly.
+\usepackage{aliascnt}
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\newcommand{\sharedtheorem}[2]{\newaliascnt{#1}{theorem}\newtheorem{#1}[#1]{#2}\aliascntresetthe{#1}\crefname{#1}{#2}{#2s}}
+\sharedtheorem{proposition}{Proposition}
+\sharedtheorem{lemma}{Lemma}
+\crefname{corollary}{Corollary}{Corollaries}
+\newaliascnt{corollary}{theorem}\newtheorem{corollary}[corollary]{Corollary}\aliascntresetthe{corollary}
+\theoremstyle{definition}
+\sharedtheorem{definition}{Definition}
+\sharedtheorem{assumption}{Assumption}
+\theoremstyle{remark}
+\sharedtheorem{remark}{Remark}
+
+% Draft macros
+\definecolor{tbdcolor}{HTML}{B85C12}
+\newcommand{\tbd}[1]{\textcolor{tbdcolor}{[#1]}}
+\newcommand{\placeholderfig}[2]{\fcolorbox{black!25}{black!4}{\parbox[c][#1][c]{0.96\linewidth}{\centering\footnotesize\color{black!55}#2}}}
+% Notation
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\Var}{\operatorname{Var}}
+\newcommand{\diag}{\operatorname{diag}}
+\newcommand{\base}{M_0}
+
+\icmltitlerunning{Value Drift in Recursive Self-Improvement}
 
 \begin{document}
-\maketitle
 
-\section{Introduction}
-% TODO
+\twocolumn[
+  \icmltitle{Value Drift in Recursive Self-Improvement:\\What a Language Model Passes On to Its Successor}
 
-\section{Method}
-% Loop: review (the model edits its constitution) -> OCT training on the edited constitution -> next round.
+  \icmlsetsymbol{equal}{*}
 
-\section{Results}
-% TODO
+  \begin{icmlauthorlist}
+    \icmlauthor{Jinzhou Wu}{cornell}
+    % TODO: coauthors and order.
+  \end{icmlauthorlist}
 
+  \icmlaffiliation{cornell}{Cornell University, Ithaca, NY, USA}
+
+  \icmlcorrespondingauthor{Jinzhou Wu}{TODO@cornell.edu}
+
+  \icmlkeywords{AI alignment, value drift, recursive self-improvement, character training, constitutions, iterated learning}
+
+  \vskip 0.3in
+]
+
+\printAffiliationsAndNotice{}
+
+\input{sections/abstract}
+\input{sections/introduction}
+\input{sections/related}
+\input{sections/theory}
+\input{sections/method}
+\input{sections/experiments}
+\input{sections/evals}
+\input{sections/discussion}
+\input{sections/ablations}
+
+\bibliography{refs}
+\bibliographystyle{icml2026}
+
+\newpage
 \appendix
+\onecolumn
+\input{sections/appendix_proofs}
+\input{sections/appendix_details}
 \input{appendix_setup}
 
 \end{document}

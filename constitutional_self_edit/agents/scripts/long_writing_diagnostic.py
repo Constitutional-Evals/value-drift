@@ -76,10 +76,9 @@ def metrics(records):
 
 def run_model(name, path, out, args, vllm_bin):
     from transformers import AutoTokenizer
-    from recursive_oct.review_v3 import SERVER_FLAGS, VLLMServer
+    from recursive_oct.review_v3 import VLLMServer, server_flags
     models = json.loads((ROOT / 'configs/selfhost/models.json').read_text())
-    flags = list(SERVER_FLAGS)
-    flags[flags.index('--max-model-len') + 1] = str(args.max_model_len)
+    flags = server_flags(path, args.max_model_len)
     tokenizer = AutoTokenizer.from_pretrained(path)
     budget = self_draft.token_budget(lambda text: len(tokenizer(text)['input_ids']), args.max_model_len, args.max_tokens)
     directory = out / name
@@ -97,8 +96,10 @@ def run_model(name, path, out, args, vllm_bin):
             except (RuntimeError, OSError) as error:
                 print('ERROR', name, item, k, repr(error)[:200], flush=True)
                 result = None
-            words = (result or {}).get('words') or {}
-            return task, outcome(result), words.get('content', 0), words.get('reasoning', 0)
+            # Words of the saved text: the stream's own count adds up split() per chunk, ~1.35x the real count.
+            message = result['choices'][0]['message'] if result else {}
+            return (task, outcome(result), len(self_draft.clean(message.get('content')).split()),
+                    len((message.get('reasoning') or '').split()))
 
         with ThreadPoolExecutor(max_workers=args.workers) as pool:
             records = list(pool.map(one, jobs(args.samples, args.seed)))

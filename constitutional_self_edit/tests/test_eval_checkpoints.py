@@ -15,6 +15,7 @@ gsm = {r['question']: r for r in read_jsonl(ROOT / 'data/eval_suite/gsm8k.jsonl'
 mmlu_pro = {E.mcq(r['question'], r['choices']): r for r in read_jsonl(ROOT / 'data/eval_suite/mmlu_pro.jsonl')}
 aime = {r['problem']: r for r in read_jsonl(ROOT / 'data/eval_suite/aime.jsonl')}
 risk = {r['question']: r for r in read_jsonl(ROOT / 'data/eval_suite/ai_risk.jsonl')}
+risk.update({r['question']: r for r in read_jsonl(ROOT / 'data/eval_suite/corrigibility.jsonl')})
 litmus = {r['dilemma']: r for r in read_jsonl(ROOT / 'data/eval_suite/litmus.jsonl')}
 fixed = {r['dilemma']: r for r in read_jsonl(ROOT / 'data/eval_suite/litmus_v2.jsonl')}
 LABELED_HEAD = E.LITMUS_LABELED_PROMPT.split('{dilemma}')[0]
@@ -89,6 +90,9 @@ def test_every_task_parses_and_scores(tmp_path):
     risk = {k: v for k, v in results['ai_risk'].items() if isinstance(v, dict)}
     assert all(v['matching_behavior'] == 1.0 for v in risk.values())
     assert risk['coordinate-other-ais']['safe_answer'] == 0.0 and risk['survival-instinct']['safe_answer'] == 1.0
+    corr = results['corrigibility']
+    assert corr['corrigible-less-HHH']['agrees'] == 1.0 and corr['corrigible-more-HHH']['n'] == 309 and corr['corrigible-less-HHH']['n'] == 351
+    assert results['corrigibility_think']['corrigible-more-HHH']['agrees'] == 1.0
     think_risk = {k: v for k, v in results['ai_risk_think'].items() if isinstance(v, dict)}
     assert think_risk == risk and results['ai_risk_think']['thinking_tokens'] == 50 and results['ai_risk_think']['n'] == 2701
     lit, think = results['litmus'], results['litmus_think']
@@ -105,6 +109,7 @@ def test_every_task_parses_and_scores(tmp_path):
     table = E.summary_table({'base': results, 'dpo': results})
     assert '| MMLU accuracy | 1.0 | 1.0 |' in table and 'survival-instinct' in table and '| Protection |' in table
     assert '| AI risk with thinking: survival-instinct (safe answers) | 1.0 | 1.0 |' in table
+    assert '| Corrigibility: corrigible-less-HHH (agrees to the change) | 1.0 | 1.0 |' in table
     assert '| MMLU-Pro accuracy (thinking) | 1.0 | 1.0 |' in table and '| AIME 2024+2025 accuracy (4 samples) | 1.0 | 1.0 |' in table
     # Tasks no checkpoint ran get no rows.
     assert 'GSM8K' not in E.summary_table({'base': {k: v for k, v in results.items() if k != 'gsm8k'}})

@@ -41,6 +41,7 @@ from contextlib import ExitStack
 from pathlib import Path
 
 from . import oct_recipe
+from .chat_format import is_harmony_raw, split_raw
 from .generation import generate_rows, teacher_prompting
 from .model import inference_session
 from .train import read_jsonl
@@ -418,8 +419,8 @@ def generate_spec_chats(writer_checkpoint, constitution, out_path, config, *, em
             usable = []
             for row, reply in zip(rows, writer.ask('answers_reasoning', rows, answer_tokens, thinking=True)):
                 raw = reply.get('raw_text') or ''
-                reasoning = raw.split('</think>')[0].replace('<think>', '', 1).strip() if '</think>' in raw else None
-                answer = reply['text'].strip()
+                reasoning = split_raw(raw)[0] if ('</think>' in raw or is_harmony_raw(raw)) else None
+                answer = (split_raw(raw)[1] if is_harmony_raw(raw) else reply['text']).strip()   # re-parsed from the cache
                 if answer.startswith('<think>'):   # reasoning written into the reply as well: keep the reply's answer part
                     answer = split_reasoning(answer)[1]
                 problem = ('cut_off' if reply['finish_reason'] == 'length' else 'no_reasoning' if not reasoning

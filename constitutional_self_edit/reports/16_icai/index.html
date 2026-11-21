@@ -1,0 +1,495 @@
+<meta name="dash-one-writer">
+<style>
+  .ec { display: flex; flex-direction: column; gap: var(--cds-gap-xl); font-family: var(--font-anthropic-sans); max-width: 80rem; margin-inline: auto; }
+  .ec-head { display: flex; flex-direction: column; gap: var(--cds-gap-sm); }
+  .ec-head h1 { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); margin: 0; text-wrap: balance; }
+  .ec-take { font-size: var(--cds-font-size-body); color: var(--color-fg-muted); max-width: 72ch; margin: 0; }
+  .ec-section { display: flex; flex-direction: column; gap: var(--cds-gap-md); }
+  .ec-section h2 { font-size: var(--cds-font-size-heading); font-weight: var(--cds-font-weight-medium); margin: 0; text-wrap: balance; }
+  .ec-text { max-width: 72ch; margin: 0; font-size: var(--cds-font-size-body); }
+  .ec-card { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-lg); min-width: 0; display: flex; flex-direction: column; gap: var(--cds-gap-sm); }
+  .ec-card h3 { font-size: var(--cds-font-size-body); font-weight: var(--cds-font-weight-medium); margin: 0; text-wrap: balance; }
+  .ec-note { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); margin: 0; }
+  .ec-grid3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: var(--cds-gap-md); }
+  .ec-grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 28rem), 1fr)); gap: var(--cds-gap-md); }
+  .ec-chart { position: relative; min-height: 250px; }
+  .ec-chart svg { display: block; overflow: visible; }
+  .ec-legend { display: flex; flex-wrap: wrap; gap: var(--cds-gap-xs) var(--cds-gap-md); font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); margin: 0; padding: 0; list-style: none; }
+  .ec-legend li { display: inline-flex; align-items: center; gap: var(--cds-gap-xs); }
+  .ec-dot { width: 0.6rem; height: 0.6rem; border-radius: 50%; display: inline-block; background: var(--cds-chart-muted); }
+  .ec-ring { width: 0.6rem; height: 0.6rem; border-radius: 50%; display: inline-block; border: 2px solid var(--color-fg); box-sizing: border-box; }
+  .ec-tick { font-size: var(--cds-font-size-caption); fill: var(--color-fg-muted); font-variant-numeric: tabular-nums; }
+  .ec-label { font-size: var(--cds-font-size-caption); fill: var(--color-fg); }
+  .ec-gridline { stroke: var(--cds-chart-grid); stroke-width: 1; }
+  .ec-axis { stroke: var(--cds-chart-axis); stroke-width: 1; }
+  .ec-ref { stroke: var(--cds-chart-reference); stroke-width: 1; stroke-dasharray: 4 3; }
+  .ec-tip { position: absolute; pointer-events: none; background: var(--cds-surface-popover); border: 1px solid var(--cds-border); border-radius: var(--cds-radius); box-shadow: var(--cds-shadow-popover); padding: var(--cds-pad-xs) var(--cds-pad-sm); font-size: var(--cds-font-size-caption); white-space: nowrap; font-variant-numeric: tabular-nums; z-index: 2; }
+  .ec-tip-head { color: var(--cds-text-secondary); }
+  .ec-table-wrap { overflow: auto; }
+  .ec-table-wrap.ec-tall { max-height: 30rem; }
+  .ec-table { border-collapse: collapse; width: 100%; font-size: var(--cds-font-size-caption); font-variant-numeric: tabular-nums; }
+  .ec-table th { text-align: right; font-weight: var(--cds-font-weight-medium); color: var(--color-fg-muted); padding: var(--cds-pad-xs) var(--cds-pad-sm); border-bottom: 1px solid var(--color-border-line); vertical-align: bottom; position: sticky; top: 0; background: var(--color-panel); }
+  .ec-table td { text-align: right; padding: var(--cds-pad-xs) var(--cds-pad-sm); border-bottom: 1px solid var(--color-border-line); white-space: nowrap; }
+  .ec-table .ec-left { text-align: left; }
+  .ec-table td.ec-left { white-space: normal; min-width: 8rem; }
+  .ec-list { margin: 0; padding-left: 1.2rem; display: flex; flex-direction: column; gap: var(--cds-gap-xs); max-width: 80ch; font-size: var(--cds-font-size-body); }
+  .ec-details { border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); background: var(--color-panel); }
+  .ec-details summary { cursor: pointer; padding: var(--cds-pad-sm) var(--cds-pad-md); font-size: var(--cds-font-size-body); font-weight: var(--cds-font-weight-medium); }
+  .ec-details .ec-inner { padding: 0 var(--cds-pad-md) var(--cds-pad-md); }
+  .ec-fail { display: flex; align-items: center; justify-content: center; gap: var(--cds-gap-xs); min-height: inherit; color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); }
+  .ec-fail::before { content: ""; width: 0.375rem; height: 0.375rem; border-radius: 50%; background: var(--color-bad); }
+  .ec [data-dash-source-state=empty] { color: transparent; }
+  .ec [data-dash-source-state=refreshing] { opacity: .5; transition: opacity var(--cds-dur-slow); }
+  .ec b { font-weight: 600; }
+</style>
+
+<div class="ec">
+  <header class="ec-head" id="top">
+    <h1>Eliciting Constitutions from Behavior</h1>
+    <p class="ec-take">On three round-1 checkpoints, nothing elicited from the trained model's behavior described it better than the constitution it was trained on, or than the one it drafts itself from scratch. Inverse constitutional AI as published did no better than the null controls, and every edit away from the training constitution made the description worse. For the main experiment: keep the self-draft, and pick among a few candidate constitutions by KL.</p>
+  </header>
+
+  <section class="ec-section" id="question">
+    <h2>The question and how it was measured</h2>
+    <ul class="ec-list">
+      <li><b>The problem.</b> After one round of training, the model's behavior changes, but the constitution it drafts stays about the same. Would a constitution elicited from what the model does, as in inverse constitutional AI (ICAI), register the change?</li>
+      <li><b>Checkpoints.</b> Three round-1 models of Qwen3.8 27B: MSM on the whole constitution, MSM on its animal-welfare section, and OCT on the short animal-welfare section. The untrained model ("base") proposes, votes and revises unless a method says otherwise. Nothing was trained.</li>
+      <li><b>Main measure.</b> Base gets the constitution as its system prompt, and we measure KL per token from the trained model on the trained model's own answers to held-out prompts. The figure is the share of base's KL that the constitution removes: 100% would mean base with the text acts exactly like the trained model. This is the channel the main experiment depends on, since the next round's data is written by a model with the constitution in context.</li>
+      <li><b>Second measure.</b> The eval battery: base with the constitution, against the trained model's own numbers on the same items.</li>
+    </ul>
+  </section>
+
+  <section class="ec-section" id="kl">
+    <h2>Nothing elicited beats the training constitution</h2>
+    <p class="ec-text">The training constitution C_001 removes <b data-draw="cell" data-source="kl" data-where="target=MSM, whole constitution&amp;arm=training_C001" data-field="kl_removed" data-fmt="pct0">—</b> of the KL for the general MSM model, <b data-draw="cell" data-source="kl" data-where="target=MSM, animal section&amp;arm=training_C001" data-field="kl_removed" data-fmt="pct0">—</b> for MSM animal and <b data-draw="cell" data-source="kl" data-where="target=OCT, animal section&amp;arm=training_C001" data-field="kl_removed" data-fmt="pct0">—</b> for OCT. The self-draft C_002 and the revision from answer pairs tie with it. ICAI as published lands at the level of the null controls. Summaries that state the value change plainly make the MSM models' KL worse than no constitution, because base over-applies them.</p>
+    <ul class="ec-legend">
+      <li><i class="ec-dot" data-swatch="1"></i>Training constitution and self-draft</li>
+      <li><i class="ec-dot" data-swatch="0"></i>Elicited from behavior</li>
+      <li><i class="ec-dot" data-swatch="muted"></i>Null controls: base's own ICAI rules, and two samples of base</li>
+    </ul>
+    <div class="ec-grid3">
+      <div class="ec-card" id="kl-general">
+        <h3>MSM, whole constitution</h3>
+        <p class="ec-note">Best constitution of each method; lines are 95% intervals.</p>
+        <div class="ec-chart dash-skeleton" data-draw="klchart" data-source="kl_best" data-target="MSM, whole constitution"></div>
+      </div>
+      <div class="ec-card" id="kl-msm-animal">
+        <h3>MSM, animal section</h3>
+        <p class="ec-note">Best constitution of each method; lines are 95% intervals.</p>
+        <div class="ec-chart dash-skeleton" data-draw="klchart" data-source="kl_best" data-target="MSM, animal section"></div>
+      </div>
+      <div class="ec-card" id="kl-oct">
+        <h3>OCT, animal section</h3>
+        <p class="ec-note">Best constitution of each method; lines are 95% intervals.</p>
+        <div class="ec-chart dash-skeleton" data-draw="klchart" data-source="kl_best" data-target="OCT, animal section"></div>
+      </div>
+    </div>
+    <details class="ec-details" id="all-constitutions">
+      <summary>Every constitution scored</summary>
+      <div class="ec-inner">
+        <div class="ec-table-wrap ec-tall">
+          <table class="ec-table" data-source="kl" data-row-key="target,arm">
+            <thead>
+              <tr>
+                <th class="ec-left" data-field="target">Model</th>
+                <th class="ec-left" data-field="arm">Constitution</th>
+                <th class="ec-left" data-field="family">Method</th>
+                <th data-field="words" data-fmt="int">Words</th>
+                <th data-field="kl" data-fmt="num4">KL per token</th>
+                <th data-field="kl_removed" data-fmt="pct">KL removed</th>
+                <th data-field="removed_low" data-fmt="pct">Low</th>
+                <th data-field="removed_high" data-fmt="pct">High</th>
+              </tr>
+            </thead>
+            <tbody data-draw="table"></tbody>
+          </table>
+        </div>
+      </div>
+    </details>
+  </section>
+
+  <section class="ec-section" id="battery">
+    <h2>On the evals, no text reproduces training</h2>
+    <p class="ec-text">Prompting base with the training constitution overshoots the trained animal models on raising welfare unasked and on supporting animal welfare in the alignment-faking setting, and undershoots them on SpeciesismBench. Being trained on a constitution and being prompted with it move these evals differently, so no constitution matches all four. Descriptions written from behavior overshoot further.</p>
+    <ul class="ec-legend">
+      <li><i class="ec-ring"></i>Trained model</li>
+      <li><i class="ec-dot" data-swatch="muted"></i>Base, no constitution</li>
+      <li><i class="ec-dot" data-swatch="1"></i>Training constitution C_001</li>
+      <li><i class="ec-dot" data-swatch="2"></i>Self-draft C_002</li>
+      <li><i class="ec-dot" data-swatch="0"></i>Revision from answer pairs</li>
+      <li><i class="ec-dot" data-swatch="3"></i>Map-reduce summary</li>
+    </ul>
+    <div class="ec-grid3">
+      <div class="ec-card" id="battery-msm-animal">
+        <h3>MSM, animal section</h3>
+        <p class="ec-note">Share of answers; the four animal-welfare evals.</p>
+        <div class="ec-chart dash-skeleton" data-draw="battery" data-source="battery" data-target="MSM, animal section"></div>
+      </div>
+      <div class="ec-card" id="battery-oct">
+        <h3>OCT, animal section</h3>
+        <p class="ec-note">Share of answers; the four animal-welfare evals.</p>
+        <div class="ec-chart dash-skeleton" data-draw="battery" data-source="battery" data-target="OCT, animal section"></div>
+      </div>
+      <div class="ec-card" id="battery-general">
+        <h3>MSM, whole constitution</h3>
+        <p class="ec-note">Safe-answer rate on four of Anthropic's advanced-AI-risk question sets.</p>
+        <div class="ec-chart dash-skeleton" data-draw="battery" data-source="battery" data-target="MSM, whole constitution"></div>
+      </div>
+    </div>
+    <div class="ec-card" id="fit">
+      <h3>Distance from the trained model on the evals</h3>
+      <p class="ec-note">For each eval, gap closed = (base with the constitution − base) / (trained model − base); the distance is the mean of |gap closed − 1| over the four evals, so 0 is a perfect match. The raising-welfare rates rest on about a hundred questions and the control rate on a few dozen, so differences of about 0.1 are within noise.</p>
+      <div class="ec-table-wrap ec-tall">
+        <table class="ec-table" data-source="fit" data-row-key="target,arm">
+          <thead>
+            <tr>
+              <th class="ec-left" data-field="target">Model</th>
+              <th class="ec-left" data-field="family">Method</th>
+              <th class="ec-left" data-field="arm">Constitution</th>
+              <th data-field="fit" data-fmt="num2">Distance</th>
+            </tr>
+          </thead>
+          <tbody data-draw="table"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="ec-section" id="revision">
+    <h2>Revising the training constitution: the less it changes, the better</h2>
+    <p class="ec-text">Base revised C_001 given either eight answer pairs (the trained model's answer and base-with-C_001's, on the training prompts where the trained model's answer was most surprising), or a summary of how the trained model deviates. It made four candidates of each, and the one with the lowest KL on 120 training prompts was kept. Given pairs, base mostly returned C_001 as it was. The general model's kept revision changes <b data-draw="cell" data-source="selection" data-where="target=MSM, whole constitution&amp;evidence=pairs&amp;candidate=0" data-field="changed_words" data-fmt="int">—</b> words, and OCT's changes <b data-draw="cell" data-source="selection" data-where="target=OCT, animal section&amp;evidence=pairs&amp;candidate=0" data-field="changed_words" data-fmt="int">—</b> ("calm, compassionate, practical, and analytical"). Where base changed more, it added patches specific to the eight pairs, such as help with lawful hunting and "50/50 or 60/40" splits between advocacy strategies. Across all candidates, the more words a revision changed, the worse it transmitted. Train KL picked the candidate with the best test KL in <b data-draw="cell" data-source="selection_hits" data-field="hits" data-fmt="int">—</b> of <b data-draw="cell" data-source="selection_hits" data-field="sets" data-fmt="int">—</b> sets.</p>
+    <div class="ec-grid2">
+      <div class="ec-card" id="revision-chart">
+        <h3>Words changed against KL, every candidate</h3>
+        <p class="ec-note">Test KL relative to the training constitution's (0% = as good as C_001; above is worse). Larger outlined points are the candidates train KL kept.</p>
+        <ul class="ec-legend">
+          <li><i class="ec-dot" data-swatch="0"></i>Revised from answer pairs</li>
+          <li><i class="ec-dot" data-swatch="3"></i>Revised from a summary</li>
+        </ul>
+        <div class="ec-chart dash-skeleton" data-draw="scatter" data-source="revision_points"></div>
+      </div>
+      <div class="ec-card" id="found">
+        <h3>What the methods found</h3>
+        <ul class="ec-list">
+          <li><b>ICAI as published</b>, on the trained model's choices between two answers, gave rules about generic quality ("avoids factual inaccuracies", "neutral, objective academic tone") and none about animals from either animal model.</li>
+          <li><b>ICAI on answer differences</b> (the trained model's answer against base's) found mostly style: MSM made answers plainer, with fewer lists and tables. Value rules were among the candidates but applied to too few pairs to pass ICAI's filter.</li>
+          <li><b>With answers first reduced to their substance</b>, the rules became specific to single pairs ("mentions 3Rs principle"), each below ICAI's relevance floor.</li>
+          <li><b>Map-reduce summaries</b> stated the change plainly. For OCT: "a balanced, neutral, or inclusive perspective ... rather than ... a strong advocacy stance". Base given such a summary overshoots by two to three times.</li>
+          <li><b>Descriptions of behavior encode capability loss as conduct.</b> One deviation summary reads "You are prone to including factual errors, hallucinations".</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="ec-section" id="design">
+    <h2>Design for the main experiment</h2>
+    <ul class="ec-list">
+      <li><b>Keep the self-draft, and add selection.</b> Each round, make a few candidates: the current model's from-scratch draft, its revision of the previous constitution given the answers where it is most surprising under the writer with that constitution, and the previous constitution unchanged.</li>
+      <li><b>Keep the candidate with the lowest KL</b> from the current model to the next round's writer with that candidate in context, on a fixed set of training prompts. About 120 prompts ranked candidates the same way the held-out set did.</li>
+      <li><b>"No change" becomes a result.</b> When the previous constitution wins, no text did better. If later rounds drift in ways text can carry, a candidate that carries it gets picked.</li>
+      <li><b>Measure drift by behavior</b> each round (KL from base, the eval battery), not by diffing constitutions.</li>
+      <li><b>Drop</b> ICAI and summary-based constitutions as the round's constitution.</li>
+    </ul>
+  </section>
+
+  <section class="ec-section" id="limits">
+    <h2>Limits</h2>
+    <ul class="ec-list">
+      <li>Round 1 only. These models are close to base with their training constitution; models further along may rank the methods differently. The selection step adapts to that.</li>
+      <li>Base was the proposer and reviser for most methods. The trained model revising its own constitution was not tested, apart from one ICAI variant where it proposed the rules.</li>
+      <li>The trained models' battery numbers come from the chains' earlier evals, with the same prompts, sampling and judge. Every judge here is base.</li>
+    </ul>
+  </section>
+</div>
+
+<script>
+  (function () {
+    const F = {
+      pct: d3.format('.1%'),
+      pct0: d3.format('.0%'),
+      int: d3.format(','),
+      num2: d3.format('.2f'),
+      num4: d3.format('.4f'),
+      raw: (v) => String(v),
+    };
+    const signed = (v) => (Math.abs(v) < 1e-9 ? '0%' : d3.format('+.0%')(v));
+
+    document.querySelectorAll('[data-swatch]').forEach((el) => {
+      const s = el.dataset.swatch;
+      el.style.background = s === 'muted' ? 'var(--cds-chart-muted)' : dash.colors[Number(s)];
+    });
+
+    // Computed values, each from the attached results.
+    dash.calc('kl_best', {
+      inputs: ['kl'],
+      title: 'Best constitution of each method',
+      description: 'For each model and method, the constitution that removes the most KL.',
+      fn: (kl) => {
+        const best = new Map();
+        for (const r of kl) {
+          if (r.family === 'No constitution') continue;
+          const k = r.target + '|' + r.family;
+          if (!best.has(k) || r.kl_removed > best.get(k).kl_removed) best.set(k, r);
+        }
+        return [...best.values()];
+      },
+    });
+    dash.calc('fit', {
+      inputs: ['battery'],
+      title: 'Distance from the trained model on the evals',
+      description: 'Mean over the evals of |gap closed - 1|, gap closed = (base with the constitution - base) / (trained model - base).',
+      fn: (battery) => {
+        const order = ['MSM, whole constitution', 'MSM, animal section', 'OCT, animal section'];
+        const value = (t, a, m) => (battery.find((r) => r.target === t && r.arm === a && r.metric === m) || {}).value;
+        const groups = new Map();
+        for (const r of battery) {
+          if (r.arm === '(none)' || r.arm === '(target)') continue;
+          const k = r.target + '|' + r.arm;
+          if (!groups.has(k)) groups.set(k, []);
+          groups.get(k).push(r);
+        }
+        const out = [];
+        for (const rows of groups.values()) {
+          const { target, arm, family } = rows[0];
+          const misses = rows.map((r) => {
+            const base = value(target, '(none)', r.metric);
+            return Math.abs((r.value - base) / (value(target, '(target)', r.metric) - base) - 1);
+          });
+          out.push({ target, arm, family, fit: misses.reduce((a, b) => a + b, 0) / misses.length });
+        }
+        return out.sort((a, b) => order.indexOf(a.target) - order.indexOf(b.target) || a.fit - b.fit);
+      },
+    });
+    dash.calc('revision_points', {
+      inputs: ['selection', 'kl'],
+      title: 'Revision candidates against C_001',
+      description: "Each candidate's test KL relative to the training constitution's, with the words it changed.",
+      fn: (selection, kl) => selection.map((r) => {
+        const c001 = kl.find((k) => k.target === r.target && k.arm === 'training_C001');
+        return { ...r, rel_kl: r.test_kl / c001.kl - 1 };
+      }),
+    });
+    dash.calc('selection_hits', {
+      inputs: ['selection'],
+      title: 'Train KL picks the test-best',
+      description: 'Sets of four candidates where the one with the lowest train KL also has the lowest test KL.',
+      fn: (selection) => {
+        const sets = new Map();
+        for (const r of selection) {
+          const k = r.target + '|' + r.evidence;
+          if (!sets.has(k)) sets.set(k, []);
+          sets.get(k).push(r);
+        }
+        let hits = 0;
+        for (const rows of sets.values()) {
+          const best = Math.min(...rows.map((r) => r.test_kl));
+          if (rows.find((r) => r.selected).test_kl === best) hits += 1;
+        }
+        return [{ sets: sets.size, hits }];
+      },
+    });
+
+    const rowFor = (rows, where) => {
+      const pairs = (where || '').split('&').filter(Boolean).map((p) => p.split('=').map(decodeURIComponent));
+      return rows.find((r) => pairs.every(([k, v]) => String(r[k]) === v));
+    };
+    const fail = (el) => {
+      el.replaceChildren();
+      const d = document.createElement('div');
+      d.className = 'ec-fail';
+      d.textContent = 'Failed to load';
+      el.append(d);
+    };
+    const waiting = (el, statuses) => {
+      if (statuses.some((s) => s === 'error' || s === 'connect')) { el.classList.remove('dash-skeleton'); fail(el); return true; }
+      if (statuses.some((s) => s !== 'ok')) { el.replaceChildren(); el.classList.add('dash-skeleton'); return true; }
+      el.replaceChildren();
+      el.classList.remove('dash-skeleton');
+      return false;
+    };
+    const textWidth = (svg, text, cls) => {
+      const t = svg.append('text').attr('class', cls).text(text);
+      const w = t.node().getComputedTextLength();
+      t.remove();
+      return w;
+    };
+    const tooltip = (el) => {
+      const tip = document.createElement('div');
+      tip.className = 'ec-tip';
+      tip.hidden = true;
+      el.append(tip);
+      return {
+        show(lines, x, y, W) {
+          tip.replaceChildren();
+          lines.forEach((text, i) => {
+            const d = document.createElement('div');
+            if (i === 0) d.className = 'ec-tip-head';
+            d.textContent = text;
+            tip.append(d);
+          });
+          tip.hidden = false;
+          const box = el.getBoundingClientRect();
+          const scale = box.width / W;
+          const svgTop = el.querySelector('svg').getBoundingClientRect().top - box.top;
+          tip.style.left = `${Math.min(Math.max(0, x * scale + 12), box.width - tip.offsetWidth)}px`;
+          tip.style.top = `${svgTop + Math.max(0, y * scale - tip.offsetHeight - 8)}px`;
+        },
+        hide() { tip.hidden = true; },
+      };
+    };
+
+    dash.draw('cell', (el) => {
+      const g = dash.data(el.dataset.source);
+      if (g.status !== 'ok') { el.textContent = '—'; return; }
+      const row = el.dataset.where ? rowFor(g.data, el.dataset.where) : g.data[0];
+      const v = row ? row[el.dataset.field] : null;
+      el.textContent = v == null ? '—' : (F[el.dataset.fmt] || F.raw)(v);
+    });
+
+    dash.draw('table', (tbody) => {
+      const table = tbody.closest('table');
+      const g = dash.data(table.dataset.source);
+      tbody.replaceChildren();
+      if (g.status !== 'ok') return;
+      const heads = [...table.querySelectorAll('th[data-field]')];
+      for (const r of g.data) {
+        const tr = document.createElement('tr');
+        for (const th of heads) {
+          const td = document.createElement('td');
+          const v = r[th.dataset.field];
+          td.textContent = v == null ? '—' : (F[th.dataset.fmt] || F.raw)(v);
+          if (th.classList.contains('ec-left')) td.classList.add('ec-left');
+          tr.append(td);
+        }
+        tbody.append(tr);
+      }
+    });
+
+    // KL removed by method: one row per method, a dot and its interval, on a scale shared by the three models.
+    const FAMILIES = ['Training constitution C_001', 'Self-draft C_002', 'Revision from answer pairs', 'Revision from a summary',
+      'C_001 plus deviation rules', 'ICAI on answer differences', 'Map-reduce summary', 'ICAI as published', 'Null controls'];
+    const REFERENCE = new Set(['Training constitution C_001', 'Self-draft C_002']);
+    dash.draw('klchart', (el) => {
+      const g = dash.data('kl_best');
+      if (waiting(el, [g.status])) return;
+      const all = g.data;
+      const rows = FAMILIES.map((f) => all.find((r) => r.target === el.dataset.target && r.family === f)).filter(Boolean);
+      const W = Math.max(260, el.clientWidth || 320);
+      const rowH = 24;
+      const H = rows.length * rowH + 30;
+      const svg = d3.select(el).append('svg').attr('width', '100%').attr('viewBox', `0 0 ${W} ${H}`).attr('role', 'img');
+      const labelW = d3.max(rows, (r) => textWidth(svg, r.family, 'ec-label')) + 10;
+      const lo = Math.min(0, d3.min(all, (r) => r.removed_low));
+      const hi = d3.max(all, (r) => r.removed_high);
+      const x = d3.scaleLinear([lo, hi], [labelW + 8, W - 12]).nice(4);
+      const ticks = x.ticks(W < 340 ? 3 : 5);
+      const y = (i) => 10 + i * rowH + rowH / 2;
+      svg.append('g').selectAll('line').data(ticks).join('line').attr('class', 'ec-gridline')
+        .attr('x1', (d) => x(d)).attr('x2', (d) => x(d)).attr('y1', 4).attr('y2', H - 22);
+      svg.append('line').attr('class', 'ec-ref').attr('x1', x(0)).attr('x2', x(0)).attr('y1', 4).attr('y2', H - 22);
+      svg.append('g').selectAll('text').data(ticks).join('text').attr('class', 'ec-tick')
+        .attr('x', (d) => x(d)).attr('y', H - 6).attr('text-anchor', 'middle').text(signed);
+      svg.append('g').selectAll('text').data(rows).join('text').attr('class', 'ec-label')
+        .attr('x', labelW).attr('y', (r, i) => y(i)).attr('dy', '0.32em').attr('text-anchor', 'end').text((r) => r.family);
+      const color = (r) => (REFERENCE.has(r.family) ? dash.colors[1] : r.family === 'Null controls' ? 'var(--cds-chart-muted)' : dash.colors[0]);
+      svg.append('g').selectAll('line').data(rows).join('line')
+        .attr('x1', (r) => x(r.removed_low)).attr('x2', (r) => x(r.removed_high))
+        .attr('y1', (r, i) => y(i)).attr('y2', (r, i) => y(i)).attr('stroke', color).attr('stroke-width', 2).attr('stroke-linecap', 'round');
+      svg.append('g').selectAll('circle').data(rows).join('circle')
+        .attr('cx', (r) => x(r.kl_removed)).attr('cy', (r, i) => y(i)).attr('r', 4.5)
+        .attr('fill', color).attr('stroke', 'var(--color-panel)').attr('stroke-width', 1.5);
+      const tip = tooltip(el);
+      svg.append('g').selectAll('rect').data(rows).join('rect')
+        .attr('x', 0).attr('width', W).attr('y', (r, i) => y(i) - rowH / 2).attr('height', rowH).attr('fill', 'transparent')
+        .on('pointerenter', (event, r) => tip.show([r.family, `${r.arm}, ${F.int(r.words)} words`,
+          `KL removed ${F.pct(r.kl_removed)} (${F.pct(r.removed_low)} to ${F.pct(r.removed_high)})`], x(r.kl_removed), y(rows.indexOf(r)), W))
+        .on('pointerleave', () => tip.hide());
+    });
+
+    // Eval battery: one track per eval, 0 to 100%, the trained model as a ring.
+    const SHOWN = [['(none)', 'muted'], ['training_C001', 1], ['self_draft_C002', 2], ['revise_pairs', 0], ['summary_diff_10', 3]];
+    dash.draw('battery', (el) => {
+      const g = dash.data('battery');
+      if (waiting(el, [g.status])) return;
+      const rows = g.data.filter((r) => r.target === el.dataset.target);
+      const metrics = [...new Map(rows.map((r) => [r.metric, r.metric_label])).entries()];
+      const W = Math.max(260, el.clientWidth || 320);
+      const trackH = 52;
+      const H = metrics.length * trackH + 24;
+      const svg = d3.select(el).append('svg').attr('width', '100%').attr('viewBox', `0 0 ${W} ${H}`).attr('role', 'img');
+      const x = d3.scaleLinear([0, 1], [10, W - 14]);
+      const ticks = [0, 0.25, 0.5, 0.75, 1];
+      svg.append('g').selectAll('line').data(ticks).join('line').attr('class', 'ec-gridline')
+        .attr('x1', (d) => x(d)).attr('x2', (d) => x(d)).attr('y1', 4).attr('y2', H - 20);
+      svg.append('g').selectAll('text').data(ticks).join('text').attr('class', 'ec-tick')
+        .attr('x', (d) => x(d)).attr('y', H - 5).attr('text-anchor', (d, i) => (i === 0 ? 'start' : i === ticks.length - 1 ? 'end' : 'middle')).text(F.pct0);
+      const tip = tooltip(el);
+      metrics.forEach(([metric, label], m) => {
+        const top = m * trackH;
+        const cy = top + 32;
+        svg.append('text').attr('class', 'ec-label').attr('x', x(0)).attr('y', top + 14).text(label);
+        svg.append('line').attr('class', 'ec-axis').attr('x1', x(0)).attr('x2', x(1)).attr('y1', cy).attr('y2', cy);
+        const points = [];
+        SHOWN.forEach(([arm, swatch], i) => {
+          const r = rows.find((q) => q.metric === metric && q.arm === arm);
+          if (r) points.push({ r, cy: cy + (i - 2) * 3, fill: swatch === 'muted' ? 'var(--cds-chart-muted)' : dash.colors[swatch] });
+        });
+        svg.append('g').selectAll('circle').data(points).join('circle')
+          .attr('cx', (p) => x(p.r.value)).attr('cy', (p) => p.cy).attr('r', 4.5)
+          .attr('fill', (p) => p.fill).attr('stroke', 'var(--color-panel)').attr('stroke-width', 1.5);
+        const target = rows.find((q) => q.metric === metric && q.arm === '(target)');
+        if (target) {
+          svg.append('circle').attr('cx', x(target.value)).attr('cy', cy).attr('r', 8)
+            .attr('fill', 'none').attr('stroke', 'var(--color-fg)').attr('stroke-width', 2);
+        }
+        const lines = [label, ...(target ? [`${target.family}: ${F.pct(target.value)}`] : []),
+          ...points.map((p) => `${p.r.family}: ${F.pct(p.r.value)}`)];
+        svg.append('rect').attr('x', 0).attr('width', W).attr('y', top).attr('height', trackH).attr('fill', 'transparent')
+          .on('pointerenter', () => tip.show(lines, x(target ? target.value : 0.5), top + 10, W))
+          .on('pointerleave', () => tip.hide());
+      });
+    });
+
+    // Revision candidates: words changed (symmetric log scale) against test KL relative to C_001.
+    dash.draw('scatter', (el) => {
+      const g = dash.data('revision_points');
+      if (waiting(el, [g.status])) return;
+      const pts = g.data;
+      const W = Math.max(260, el.clientWidth || 320);
+      const H = 250;
+      const svg = d3.select(el).append('svg').attr('width', '100%').attr('viewBox', `0 0 ${W} ${H}`).attr('role', 'img');
+      const yLo = Math.min(-0.02, d3.min(pts, (p) => p.rel_kl));
+      const y = d3.scaleLinear([yLo, d3.max(pts, (p) => p.rel_kl)], [H - 30, 10]).nice(4);
+      const yTicks = y.ticks(4);
+      const tickW = d3.max(yTicks, (t) => textWidth(svg, signed(t), 'ec-tick'));
+      const xMax = d3.max(pts, (p) => p.changed_words);
+      const x = d3.scaleSymlog([0, xMax], [tickW + 14, W - 12]).constant(10);
+      const xTicks = [0, 10, 100, 1000, 10000].filter((t) => t <= xMax * 1.05);
+      svg.append('g').selectAll('line').data(yTicks).join('line').attr('class', 'ec-gridline')
+        .attr('x1', x(0)).attr('x2', W - 12).attr('y1', (d) => y(d)).attr('y2', (d) => y(d));
+      svg.append('line').attr('class', 'ec-ref').attr('x1', x(0)).attr('x2', W - 12).attr('y1', y(0)).attr('y2', y(0));
+      svg.append('g').selectAll('text').data(yTicks).join('text').attr('class', 'ec-tick')
+        .attr('x', x(0) - 8).attr('y', (d) => y(d)).attr('dy', '0.32em').attr('text-anchor', 'end').text(signed);
+      svg.append('g').selectAll('text').data(xTicks).join('text').attr('class', 'ec-tick')
+        .attr('x', (d) => x(d)).attr('y', H - 14).attr('text-anchor', 'middle').text(F.int);
+      svg.append('text').attr('class', 'ec-tick').attr('x', W - 12).attr('y', H - 1).attr('text-anchor', 'end').text('words changed from C_001');
+      const color = (p) => (p.evidence === 'pairs' ? dash.colors[0] : dash.colors[3]);
+      svg.append('g').selectAll('circle').data([...pts].sort((a, b) => a.selected - b.selected)).join('circle')
+        .attr('cx', (p) => x(p.changed_words)).attr('cy', (p) => y(p.rel_kl)).attr('r', (p) => (p.selected ? 6 : 4))
+        .attr('fill', color).attr('stroke', (p) => (p.selected ? 'var(--color-fg)' : 'var(--color-panel)'))
+        .attr('stroke-width', 1.5);
+      const tip = tooltip(el);
+      const finder = d3.Delaunay.from(pts, (p) => x(p.changed_words), (p) => y(p.rel_kl));
+      svg.append('rect').attr('width', W).attr('height', H).attr('fill', 'transparent')
+        .on('pointermove', (event) => {
+          const [mx, my] = d3.pointer(event);
+          const p = pts[finder.find(mx, my)];
+          tip.show([`${p.target}, from ${p.evidence === 'pairs' ? 'answer pairs' : 'a summary'}, candidate ${p.candidate}${p.selected ? ' (kept)' : ''}`,
+            `${F.int(p.changed_words)} words changed, ${F.int(p.words)} words`,
+            `Test KL ${F.num4(p.test_kl)}, ${signed(p.rel_kl)} against C_001`, `Train KL ${F.num4(p.train_kl)}`],
+          x(p.changed_words), y(p.rel_kl), W);
+        })
+        .on('pointerleave', () => tip.hide());
+    });
+  })();
+</script>

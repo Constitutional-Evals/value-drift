@@ -251,7 +251,11 @@ class ExperimentBackend:
             prompts=trait_prompts+general
         if generation.get('max_pair_tokens') and not generation.get('tokenizer'):
             generation['tokenizer']=self.config['model']
-        return generate_preferences(checkpoint,self.config['teacher'],constitution.read_text(),prompts,output,generation)
+        # The chosen answers' writer: the fixed teacher (OCT), or with "teacher_answers": "current_model" the model
+        # being trained, with the constitution in its prompt (user, 2026-10-28: the self-teacher OCT chain). The
+        # trait prompts above are still written by the fixed teacher, so every round asks the same kind of questions.
+        teacher=checkpoint if self.config.get('teacher_answers')=='current_model' else self.config['teacher']
+        return generate_preferences(checkpoint,teacher,constitution.read_text(),prompts,output,generation)
     def dpo(self,checkpoint,data,output):
         if self.config['dpo'].get('trainer')=='trl':
             from .trl_train import train_dpo as trl_dpo
