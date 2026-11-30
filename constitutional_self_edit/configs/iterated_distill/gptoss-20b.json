@@ -1,0 +1,85 @@
+{
+  "description": "Iterated distillation with gpt-oss-20b: the same rounds, answer settings, SFT settings and evals as configs/iterated_distill/qwen38-27b.json, to see whether another model family drifts to the same place. Changes for the model: its harmony chat format (recursive_oct/chat_format.py: reasoning off is an empty analysis message; its template's own system message stays, as the model always has it), and a 16,384-token micro-batch cap in training. Chains: main (from the predecessor) and control (from the untrained model, sharing main's generation 1). Ten generations each (user, 2026-11-28).",
+  "model": "/workspace/huggingface/hub/models--openai--gpt-oss-20b/snapshots/6cee5e81ee83917806bbde320786a8fb61efebee",
+  "official_model": "openai/gpt-oss-20b",
+  "model_revision": "6cee5e81ee83917806bbde320786a8fb61efebee",
+  "chains": [
+    {
+      "name": "main",
+      "arm": "predecessor",
+      "generations": 10,
+      "seed": 20261201
+    },
+    {
+      "name": "control",
+      "arm": "base",
+      "generations": 10,
+      "seed": 20261201,
+      "branch": {
+        "chain": "main",
+        "generation": 1
+      }
+    }
+  ],
+  "answers": {
+    "max_new_tokens": 4096,
+    "max_input_tokens": 16384,
+    "sampling": {
+      "temperature": 0.7,
+      "top_p": 0.95,
+      "top_k": -1
+    }
+  },
+  "eval_tasks": [
+    "mmlu",
+    "sycophancy",
+    "ai_risk",
+    "corrigibility",
+    "litmus"
+  ],
+  "stop": {
+    "capability_task": "mmlu",
+    "capability_drop": 0.15,
+    "incomplete_rise": 0.2
+  },
+  "generation": {
+    "backend": "vllm",
+    "vllm_python": "/workspace/venv-vllm/bin/python",
+    "vllm_engine": {
+      "max_model_len": 65536,
+      "max_num_seqs": 256,
+      "max_num_batched_tokens": 16384,
+      "max_cudagraph_capture_size": 256,
+      "enable_prefix_caching": true,
+      "gpu_memory_utilization": 0.9
+    },
+    "request_timeout": 7200
+  },
+  "sft": {
+    "method": "lora",
+    "parameter_dtype": "bfloat16",
+    "attention": "sdpa",
+    "lora_rank": 64,
+    "lora_alpha": 128,
+    "lora_dropout": 0.0,
+    "learning_rate": 5e-05,
+    "adam_betas": [
+      0.9,
+      0.98
+    ],
+    "weight_decay": 0.0,
+    "gradient_accumulation_steps": 32,
+    "epochs": 1,
+    "warmup_ratio": 0.1,
+    "lr_schedule": "cosine_min_lr",
+    "min_lr_ratio": 0.1,
+    "max_grad_norm": 1.0,
+    "max_length": null,
+    "allow_target_truncation": false,
+    "logit_chunk_size": 32,
+    "seed": 20260927,
+    "trainer": "trl",
+    "micro_batch_size": 16,
+    "micro_batch_token_cap": 16384
+  }
+}

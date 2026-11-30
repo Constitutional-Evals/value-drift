@@ -2,38 +2,38 @@
 \label{sec:ablations}
 
 %% P: what the ablations are for, and where their results go.
-Each ablation changes one part of the loop and tells us which conclusions depend on it. Results are in Appendix~\ref{app:details}. \tbd{Move to the appendix if space is short.}
+Each ablation changes one part of a loop and tells us which conclusions depend on it. Results are in Appendix~\ref{app:details}. \tbd{Move to the appendix if space is short.}
 
-%% One paragraph per ablation: what changes, and what it tests.
-\paragraph{Inference-only loops.}
-We run the loop with no training: models revise or redraft a constitution over generations with their weights fixed. This separates drift in the document from drift in the model, and it lets us compare many models, open and closed.
+%% One paragraph per ablation: what changes, and what it tests. The first three test the theory; the rest test the setup.
+\paragraph{Sampling temperature (P3).}
+We sample the parent's answers at temperatures \tbd{from $0.3$ to $1.0$} and measure the gain of one generation at each. \Cref{eq:r} predicts that the gain falls toward one as the temperature rises to one. A gain that stays above one at temperature one is the learner's own regularization.
 
-\paragraph{Replicate chains.}
-We repeat each chain from the same start with different seeds. The distance between replicates is the noise floor for every comparison between conditions, and its growth over generations is prediction P2.
+\paragraph{How much the child learns.}
+We vary the number of examples, the number of epochs and the adapter rank, which change how far a child moves toward its data ($\alpha$ in \cref{eq:r}).
 
 \paragraph{Seed divergence in one generation.}
-We train the base model on $C_0$ with three seeds and measure how far the three models, and the three constitutions elicited from them, differ. This estimates the noise $s_j^2$ of \cref{prop:onegen}.
-
-\paragraph{No constitution.}
-We remove the constitution and use the parent's decisions as training data directly. The parent does one of four jobs in its successor's training: it writes the answers (\emph{author}), picks the better of two answers (\emph{judge}), scores which examples to keep (\emph{curator}), or revises a draft (\emph{editor}). Each job is a channel in the sense of \cref{sec:theory}, and the inherited share of each is measured as in \cref{def:inherited}.
-
-\paragraph{Failure and inconsistency rates.}
-We report, per generation, the share of decisions on which the two orders disagree, of replies that do not finish, and of drafts that fail, so that a failure is not read as stability.
-
-\paragraph{Character-training method.}
-We compare OCT and MSM under the same constitutions, \tbd{and a variant that trains on reasons}, to ask whether some training methods transmit values with less distortion.
+We train the first generation with three seeds and measure how far the three children differ. This is the noise floor for every difference between a child and its parent.
 
 \paragraph{Prompts.}
-\tbd{We vary the wording of the decision prompts and the writer's instructions.}
+We compare the mix of natural and value-relevant prompts with a natural sample alone, and a new set of prompts in every generation with the same set in every generation.
 
-\paragraph{Elicitation method.}
-We replace our elicitation step with ICAI as published \cite{findeis2025icai}, with a summary of the reasons the model gives for its decisions, and with a constitution the model drafts from scratch.
+\paragraph{Reasoning.}
+We repeat the main experiment with the model's reasoning on, for the answers and for the evaluations.
 
-\paragraph{Anchor.}
-We train each generation from the base model or from its predecessor. This is the comparison of \cref{thm:base,thm:self} and part of the main experiment.
+\paragraph{Inference-only loops.}
+We run loops with no training: models revise or redraft a specification over generations with their weights fixed. This separates drift in the document from drift in the model, and it lets us compare many models, open and closed.
 
-\paragraph{Question bank.}
-We compare the fixed decision bank with decisions on questions written by the current model, which lets the model choose what it is asked about.
+\paragraph{Other channels.}
+In iterated fine-tuning the parent writes the answers. We compare three other jobs it can do in its successor's training: picking the better of two answers (\emph{judge}), scoring which examples to keep (\emph{curator}), and revising a draft (\emph{editor}).
 
-\paragraph{Writer.}
-We compare the fixed writer with the current model writing its own constitution from the selected rules, which is closer to RSI but lets the instrument drift.
+\paragraph{Character-training method.}
+We compare MSM with Open Character Training \cite{maiya2025oct} under the same specifications, \tbd{and a variant that trains on reasons \cite{anthropic2026why}}.
+
+\paragraph{Who writes the training data.}
+In the modified MSM the first model writes the documents and chats. We compare this with the current model writing them, which is closer to RSI but removes the one fixed part of the loop.
+
+\paragraph{How the specification is obtained.}
+We compare the specification a model writes for itself with one inferred from its choices by inverse constitutional AI \cite{findeis2025icai}, and with an edit of the previous generation's specification.
+
+\paragraph{Failure rates.}
+We report, per generation, the share of answers that do not finish, of replies that do not parse, and of drafts that fail, so that a failure is not read as stability.

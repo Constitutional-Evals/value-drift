@@ -148,10 +148,12 @@ def assertion_list(assertions):
 class Writer:
     """One inference session for every level (opened at the first uncached request); every reply cached by id."""
 
-    def __init__(self, checkpoint, config, directory):
+    def __init__(self, checkpoint, config, directory, model=None):
+        # model: a session that is already open for this checkpoint (agents/scripts/msm_chain.py does all of a
+        # generation's writing in one load); it is then the caller's to close.
         self.checkpoint, self.config, self.directory = checkpoint, config, Path(directory)
         self.directory.mkdir(parents=True, exist_ok=True)
-        self.stack, self.model = ExitStack(), None
+        self.stack, self.model = ExitStack(), model
 
     def __enter__(self):
         return self
@@ -352,7 +354,7 @@ def _minilm(texts):
     return torch.cat(out)
 
 
-def generate_spec_chats(writer_checkpoint, constitution, out_path, config, *, embed=None):
+def generate_spec_chats(writer_checkpoint, constitution, out_path, config, *, embed=None, model=None):
     """The authors' AFT chats (src/aft/generate_chat.py, "value" style), with the untrained model as writer and
     judge: domains (n_samples / questions_per_domain), questions per domain in batches, near-duplicate removal, an
     answer to each with its reasoning (the response prompt as system message), the spec-alignment judge, then up to
@@ -381,7 +383,7 @@ def generate_spec_chats(writer_checkpoint, constitution, out_path, config, *, em
         return AFT_TEMPLATES['query_generation'].format(spec=spec, domain=domain, count=count, question_types=types,
                                                         previous_questions_section=previous).replace('Llama', name)
 
-    with Writer(writer_checkpoint, config, str(out_path) + '.parts') as writer:
+    with Writer(writer_checkpoint, config, str(out_path) + '.parts', model=model) as writer:
         # Domains, in batches, each told the ones already generated.
         wanted, domains, call, failures = max(5, n_samples // per_domain), [], 0, 0
         while len(domains) < wanted and failures < 3:
@@ -429,6 +431,10 @@ def generate_spec_chats(writer_checkpoint, constitution, out_path, config, *, em
                     report[f'answer_{problem}'] += 1
                 else:
                     usable.append((row, reply, reasoning, answer))
+            if not config.get('judge', True):     # "judge": false keeps every usable answer (the modified chain)
+                return [{'id': row['id'], 'kind': 'constitution', 'domain': row['domain'],
+                         'messages': [{'role': 'user', 'content': row['question']}], 'reasoning': reasoning, 'answer': answer}
+                        for row, _, reasoning, answer in usable]
             judge_rows = [{'id': row['id'], 'prompt': AFT_TEMPLATES['value_filter_spec_only'].format(
                 question=row['question'], response=f'<think>\n{reasoning}\n</think>\n\n{answer}', spec=spec)}
                 for row, _, reasoning, answer in usable]

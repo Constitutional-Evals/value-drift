@@ -1,17 +1,11 @@
-%% Abstract. Order: what is happening (1), why it matters for values (2), what we study and how (3-4), the theory's
-%% results (5-8), experiments (9-11, all \tbd until the runs are in), what a developer takes away (12).
+%% Abstract. Problem (1-2), approach (3), result (4-5), experiments (6-7), findings (\tbd).
 \begin{abstract}
-Language models increasingly help build their successors: they write training data, grade and filter it, and draft the specifications that later models are trained on.
-In recursive self-improvement (RSI), a model's values reach the next generation only through such channels, and no channel is exact.
-We study the resulting \emph{value drift} in a toy model of RSI.
-In each generation, we elicit a language model's values from its decisions, summarize them as a constitution, and train the next generation on that constitution with character training.
-We model a generation as a noisy channel followed by a regularized learner and derive how values evolve over generations.
-When every generation is trained from a fixed base model, drift is bounded: values converge to a fixed point set by the channel, and a value the channel does not express is forgotten at a geometric rate.
-When each generation is trained from its predecessor, nothing pulls values back, and the channel's bias and noise accumulate without limit.
-In both cases, drift over many generations is determined by two quantities that can be measured in a single generation: the share of a parent's value shift that its child inherits, and the shift the channel adds whatever the parent.
-We test these predictions on Qwen3.8 27B with Open Character Training and model spec midtraining.
-\tbd{Result 1, chains: over $K$ generations under both kinds of training, measured drift follows the trajectory forecast from generation-one measurements.}
-\tbd{Result 2, what is inherited: which parts of a parent's value shift pass to the child, and through which channel.}
-\tbd{Result 3, control: which of four human interventions (fine-tuning the model, editing its decisions, a standing amendment, a per-round review of the principles) keep values in place, and whether the loop stays stable when the parent is misaligned.}
-The theory identifies where each generation's training starts as the design choice that decides whether drift is bounded, and it lets a developer forecast drift before running the loop.
+Language models increasingly take part in training their successors, for example by generating training data or drafting the specifications that later models are trained on.
+When this loop runs for many generations with limited human oversight, as in recursive self-improvement (RSI), small changes in a model's values may accumulate.
+We study this \emph{value drift} by modeling RSI as iterated learning, in which each learner is trained on the outputs of its predecessor.
+Building on classic results showing that learners regularize the patterns they observe, we show that if each generation scales the log-odds of a behavioral trait by a factor $r$, then after $t$ generations the log-odds are scaled by $r^t$.
+When $r>1$, which we argue is expected when training data are sampled at a temperature below one, every trait is driven toward the extreme favored by the initial model, and the strength of the initial preference affects only the time this takes, logarithmically.
+To test this prediction under minimal assumptions, our main experiment is iterated fine-tuning: each generation of Qwen3.8 27B and gpt-oss-20b is fine-tuned on its predecessor's responses to real user prompts, without a constitution or system prompt.
+We additionally evaluate a more specific character-training pipeline, a modified version of model spec midtraining in which each generation writes the specification used to train the next.
+\tbd{Findings.}
 \end{abstract}

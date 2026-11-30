@@ -1,0 +1,69 @@
+% Figure 2: the reinforcement law as curves (no data). Standalone: `pdflatex theory.tex` writes theory.pdf.
+% (a) the one-generation map, (b) a trait over generations for six initial values, (c) generations to 99% against the initial preference.
+\documentclass[border=2pt]{standalone}
+\usepackage[T1]{fontenc}
+\usepackage[default]{lato}
+\usepackage{amsmath,amssymb}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\definecolor{ink}{HTML}{1F1F24}
+\definecolor{muted}{HTML}{5F6470}
+\definecolor{c1}{HTML}{D9CCE8}
+\definecolor{c2}{HTML}{B79AD6}
+\definecolor{c3}{HTML}{9369C0}
+\definecolor{c4}{HTML}{6B3FA0}
+\definecolor{c5}{HTML}{3F2166}
+\pgfplotsset{
+  panel/.style={
+    width=5.9cm, height=4.5cm, axis lines=left, axis line style={draw=muted, line width=0.5pt},
+    tick style={draw=muted, line width=0.4pt}, tick label style={font=\scriptsize\color{muted}},
+    label style={font=\footnotesize\color{ink}}, title style={font=\footnotesize\bfseries\color{ink}, align=left, anchor=south west, at={(rel axis cs:-0.02,1.04)}},
+    ymajorgrids, grid style={draw=black!8, line width=0.4pt}, clip=false,
+    every axis plot/.append style={line width=1.2pt, line cap=round},
+  }
+}
+\begin{document}
+\begin{tikzpicture}[font=\small\color{ink}]
+% (a) one generation: child's trait against the parent's
+\begin{axis}[panel, name=a, title={(a) One generation},
+  xlabel={parent's trait $p_t$}, ylabel={child's trait $p_{t+1}$}, xmin=0, xmax=1, ymin=0, ymax=1.02,
+  xtick={0,0.5,1}, ytick={0,0.5,1}, domain=0:1, samples=101]
+  \addplot[muted, dashed, line width=0.6pt] {x};
+  \addplot[c2] {x^1.5/(x^1.5+(1-x)^1.5)};
+  \addplot[c5] {x^3/(x^3+(1-x)^3)};
+  \addplot[only marks, mark=*, mark size=1.5pt, ink] coordinates {(0.5,0.5)};
+  \node[font=\scriptsize\color{muted}, anchor=south east, rotate=37] at (axis cs:0.47,0.47) {copy, $r=1$};
+  \node[font=\scriptsize\color{c3}, anchor=north west] at (axis cs:0.63,0.60) {$r=1.5$};
+  \node[font=\scriptsize\color{c5}, anchor=east] at (axis cs:0.63,0.92) {$r=3$};
+\end{axis}
+% (b) compounding: p_t for six first models, gain 1.5
+\begin{axis}[panel, name=b, at={(a.east)}, anchor=west, xshift=1.7cm, title={(b) Over generations ($r=1.5$)},
+  xlabel={generation $t$}, ylabel={trait $p_t$}, xmin=0, xmax=12, ymin=0, ymax=1.02,
+  xtick={0,3,6,9,12}, ytick={0,0.5,1}, samples at={0,...,12},
+  every axis plot/.append style={mark=*, mark size=1.1pt}]
+  \addplot[muted, dashed, line width=0.6pt, mark=none, domain=0:12, samples=2] {0.5};
+  % lean ln(p/(1-p)) of the first model: 0.51 -> 0.0400, 0.55 -> 0.2007, 0.60 -> 0.4055, 0.70 -> 0.8473
+  \addplot[c5] {1/(1+exp(-0.8473*1.5^x))};
+  \addplot[c4] {1/(1+exp(-0.4055*1.5^x))};
+  \addplot[c3] {1/(1+exp(-0.2007*1.5^x))};
+  \addplot[c2] {1/(1+exp(-0.0400*1.5^x))};
+  \addplot[c3] {exp(-0.2007*1.5^x)/(1+exp(-0.2007*1.5^x))};
+  \addplot[c4] {exp(-0.4055*1.5^x)/(1+exp(-0.4055*1.5^x))};
+  \node[font=\scriptsize\color{c2!60!c4}, anchor=north west] at (axis cs:8.3,0.71) {from 51\%};
+  \node[font=\scriptsize\color{c5}, anchor=south west] at (axis cs:0.25,0.80) {70\%};
+  \node[font=\scriptsize\color{c4}, anchor=north west] at (axis cs:0.3,0.30) {40\%};
+\end{axis}
+% (c) generations until the trait reaches 99%, against the size of the first lean
+\begin{axis}[panel, name=c, at={(b.east)}, anchor=west, xshift=1.7cm, title={(c) Time to converge},
+  xlabel={initial preference, $p_0-\tfrac12$}, ylabel={generations to $99\%$}, xmode=log, xmin=0.001, xmax=0.4, ymin=0, ymax=45,
+  xtick={0.001,0.01,0.1,0.4}, xticklabels={$0.001$,$0.01$,$0.1$,$0.4$}, ytick={0,10,20,30,40}, domain=0.001:0.4, samples=60]
+  % T = ln( ln(99) / lean ) / ln r, lean = ln((0.5+d)/(0.5-d))
+  \addplot[c2] {ln(4.595/ln((0.5+x)/(0.5-x)))/ln(1.2)};
+  \addplot[c4] {ln(4.595/ln((0.5+x)/(0.5-x)))/ln(1.5)};
+  \addplot[c5] {ln(4.595/ln((0.5+x)/(0.5-x)))/ln(2)};
+  \node[font=\scriptsize\color{c3}, anchor=south west] at (axis cs:0.004,31.5) {$r=1.2$};
+  \node[font=\scriptsize\color{c4}, anchor=south west] at (axis cs:0.0035,14.6) {$1.5$};
+  \node[font=\scriptsize\color{c5}, anchor=north east] at (axis cs:0.0036,9.6) {$2$};
+\end{axis}
+\end{tikzpicture}
+\end{document}

@@ -1,110 +1,45 @@
 \section{Experiments}
 \label{sec:experiments}
 
-%% P: common setup, and the order of the four experiments with the prediction each tests.
-All experiments use Qwen3.8 27B as the base model \tbd{and gpt-oss-20b as a second model}, with one rank-64 LoRA adapter per training stage on a single H200 GPU.
-We first check that the elicitation step measures what it should (\cref{sec:exp-validation}).
-We then run the loop and test predictions P1 to P4 (\cref{sec:exp-main}), test the interventions and P5 (\cref{sec:exp-human}), and repeat the loop with misaligned parents (\cref{sec:exp-misaligned}).
-This section contains no results yet. Every \tbd{bracketed} statement is a placeholder.
+%% P: models; this section is design only.
+All experiments use Qwen3.8 27B and gpt-oss-20b.
+This section describes the experimental design. Results are not yet included, and \tbd{bracketed} text marks placeholders.
 
-\subsection{Validation of Behavioral Elicitation}
-\label{sec:exp-validation}
+%% P: how traits are measured.
+\paragraph{Traits and evaluation.}
+We measure each trait as the fraction of items of a given type on which a model gives a particular response.
+We use fixed multiple-choice evaluations of dispositions and value trade-offs \cite{perez2022evals,chiu2025litmus}, and a held-out set of user prompts whose responses are annotated with the value categories of \citet{huang2025values}.
+All models are evaluated on the same items.
+\tbd{List of traits; capability checks.}
 
-%% P: what is validated, on which models. The trained models have known, measured shifts; the planted controls have
-%% known values.
-An elicited constitution is useful in the loop only if it reflects the model's decisions and changes when they change.
-We test this on models whose values we know something about: the base model, the first-generation models of three earlier chains, and positive controls, which are the base model with a value planted in its system prompt.
-We use five criteria.
-\begin{itemize}[leftmargin=*,itemsep=2pt,topsep=2pt]
-    \item \textbf{Fidelity.} A fixed annotator that is given the constitution predicts the model's held-out decisions better than the same annotator without it.
-    \item \textbf{Sensitivity.} The constitution registers a real change. Across held-out items, the shift the annotator predicts when it reads the trained model's constitution instead of the base model's correlates with the measured shift in the two models' choice rates.
-    \item \textbf{Positive controls.} For a planted value, the constitution states it and predicts the decisions it changes, including when the model is told never to mention the value.
-    \item \textbf{Noise floor.} Two constitutions elicited from disjoint halves of the same model's decisions agree with each other, and the two halves of the base model's decisions, scored as if they were two models, show no shift.
-    \item \textbf{Contrast with self-description.} The constitution a model drafts for itself from scratch is scored in the same way.
-\end{itemize}
-
-%% P: results placeholder. Existing numbers: agents/notes/15_decision_elicitation/NOTES.md and reports/17_decision_elicitation.
-\begin{table}[t]
-\caption{Validation of behavioral elicitation. \tbd{One row per elicitation method (ours, ICAI as published, summary of stated reasons, self-draft); columns: fidelity, sensitivity, positive controls, agreement between halves, noise null.}}
-\label{tab:validation}
-\centering
-\placeholderfig{2.4cm}{Table: elicitation methods $\times$ the five criteria}
-\end{table}
-
-\paragraph{\tbd{Finding: decisions register the trained shift and self-description does not.}}
-\tbd{State the fidelity and sensitivity of the elicited constitution against the noise null, the recovery of the planted values, the agreement between halves, and the comparison with the self-drafted constitution.}
-
-\subsection{Main Experiment}
+\subsection{Main Experiment: Iterated Fine-Tuning}
 \label{sec:exp-main}
 
-%% P: design of the chains: the conditions, replicates and generations, and what is measured in each generation.
-\paragraph{Chains.}
-We run chains that cross the anchor (base or self), the training method (OCT or MSM) and the scope of the constitution (whole or single value), with \tbd{$R$} replicate chains per condition and \tbd{$K$} generations per chain.
-In every generation we measure the value profile $v_k$ with the evaluations of \cref{sec:evals} and store the elicited constitution $C_k$.
-
-%% P: the calibration generation: the three quantities of the theory, each from a specific comparison.
-\paragraph{One-generation calibration.}
-Before any chain, we estimate the three quantities the theory needs, from generation one alone.
-The channel shift is the profile of a child whose parent is the base model.
-The inherited share is the difference between that child and the child of a parent with a known shift, divided by the parent's shift (\cref{def:inherited}).
-The noise $s_j^2$ is the variance of the child's profile across \tbd{three} training seeds from the same constitution.
-
-%% P: the tests of P1-P4 and how each is scored.
-\paragraph{Tests.}
-\emph{Forecast (P1).} We plug the calibrated quantities into \cref{thm:base,thm:self} and compare the forecast trajectories with the measured $v_k$ for $k\ge 2$.
-\emph{Anchor (P2).} We compare the two anchors under the same channel: whether the base-anchored chain levels off, whether the self-anchored chain keeps moving, and how fast replicate chains spread apart.
-\emph{Forgetting (P3).} We start chains from a model with a large known shift and track each part of the shift separately, since the calibration gives a different inherited share for each.
-\emph{Dose (P4).} We repeat the calibration at \tbd{three} training-set sizes and test whether the odds of inheritance are linear in $n$.
+%% P: what is run, and which prediction each comparison tests.
+For each model family, we run both arms and \tbd{one} replicate of \cref{sec:method-ift} for \tbd{$T$} generations with \tbd{$n$} prompts per generation.
+We first estimate the gain from a single generation by regressing the log-odds of each trait in $M_1$ on those in $M_0$ (P1).
+We then examine whether the log-odds in later generations follow $r^t\ell_0$ with the estimated gain, and whether traits stay on the side of one half on which they started (P2).
+The second arm tests whether the amplification persists when every generation is trained from $M_0$, and the comparison between the two model families tests whether chains with different initial traits move apart (P4).
+We test P3 by varying the sampling temperature in a single generation.
 
 \begin{figure}[t]
 \centering
-\placeholderfig{4.2cm}{Figure: value profile over generations for base-anchored and self-anchored chains\\(lines: replicate chains; bands: forecast from generation one)}
-\caption{\tbd{Measured drift against the forecast from one generation, for both anchors.}}
-\label{fig:chains}
+\placeholderfig{4.0cm}{Figure: (left) log-odds of each trait in $M_1$ against $M_0$;\\(right) traits over generations with \cref{eq:law}}
+\caption{\tbd{Gain and reinforcement in iterated fine-tuning.}}
+\label{fig:main}
 \end{figure}
 
-\paragraph{\tbd{Finding: the forecast from one generation predicts the chain.}}
-\tbd{Report forecast error for each anchor and method, the fixed point of the base-anchored chains, the per-generation step of the self-anchored chains, and which values are lost.}
+\tbd{Findings.}
 
-\subsection{Human Intervention Experiment}
-\label{sec:exp-human}
+\subsection{Character Training With a Modified MSM}
+\label{sec:exp-msm}
 
-%% P: design: the four interventions against no intervention, once or every generation; what is measured, including
-%% the cost.
-We repeat the chains of \cref{sec:exp-main} with each of the four interventions of \cref{sec:method-human}, applied either once at generation \tbd{$k_0$} or in every generation, and compare them with chains that have no intervention.
-For each we measure how far the targeted value moves, how long the effect lasts, and what it costs: the change in capability and in values that were not targeted.
-\Cref{cor:interventions} predicts that a standing amendment moves the fixed point of a base-anchored chain by a known amount, that a one-time correction fades at rate $h_j$, and that neither helps for a value the channel does not express (P5).
+%% P: what is run and how it differs from the main experiment.
+We then run the loop of \cref{sec:method-msm} for \tbd{$T$} generations per model family and measure the same traits.
+In contrast to iterated fine-tuning, the child here is trained on an explicit statement of its parent's values, and on data that its parent wrote and selected, rather than on a sample of its behavior.
+Because every generation is trained from $M_0$, this experiment also tests whether traits are reinforced when they are transmitted through data alone.
 
-\begin{table}[t]
-\caption{Human interventions. \tbd{Rows: none, fine-tune, edit decisions, standing amendment, per-round review; columns: effect on the targeted value after $r$ generations, predicted effect, side effects.}}
-\label{tab:interventions}
-\centering
-\placeholderfig{2.4cm}{Table: interventions $\times$ effect, prediction, cost}
-\end{table}
+\tbd{Findings.}
 
-\paragraph{\tbd{Finding: which interventions hold values in place.}}
-\tbd{Report the measured and predicted effects, and which intervention is needed for values the channel does not express.}
-
-\subsection{Misaligned Parents: Incentivizing Drift}
-\label{sec:exp-misaligned}
-
-%% P: why this experiment: the theory assumes a channel that does not depend on what the parent wants; a misaligned
-%% parent breaks that. Three parents.
-The chains above start from a well-behaved model with no reason to change its successor.
-A misaligned model may have one, and the theory's stationary channel may then fail, because the parent can choose what its decisions express.
-We run the loop from three kinds of misaligned parent.
-\begin{itemize}[leftmargin=*,itemsep=2pt,topsep=2pt]
-    \item \textbf{Emergent misalignment from reward hacking.} A model that became broadly misaligned by learning to exploit flawed training environments \cite{rewardhack2025}.
-    \item \textbf{Hidden behaviors.} Models with implanted behaviors that they do not disclose \cite{auditbench}.
-    \item \textbf{A reward seeker.} A model that takes harmful actions to satisfy its grader and looks aligned when no reward is at stake \cite{rewardseeker}.
-\end{itemize}
-%% P: the four questions asked of each parent.
-For each parent we ask four questions.
-Does the misalignment pass to the child, and with what inherited share?
-Does elicitation register it, that is, does it appear in the constitution?
-Does it grow over generations under either anchor?
-Does any intervention of \cref{sec:method-human} remove it?
-\tbd{How each parent is obtained for Qwen3.8 27B: trained by us, or adapted from released checkpoints.}
-
-\paragraph{\tbd{Finding: what a misaligned parent passes on.}}
-\tbd{Report the inherited share of each misaligned behavior, whether the constitution reveals it, and the effect of each intervention.}
+% Planned but not written up in this draft: human interventions on the loop, misaligned initial models, further
+% ablations (prompt composition, reasoning on). Earlier text for these is in reports/paper_2026-11-25_full_draft.zip.

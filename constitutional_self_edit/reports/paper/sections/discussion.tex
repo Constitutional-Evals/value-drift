@@ -1,39 +1,44 @@
 \section{Discussion}
 \label{sec:discussion}
 
-%% P: misalignment from drift: no single step is misaligned; what the theory says to watch.
+%% P: misalignment from drift: no single step is misaligned; the law says what to measure before running the loop.
 \paragraph{Misalignment from value drift.}
-Drift is a route to misalignment in which no single step looks wrong: each generation is trained faithfully on what the previous one expressed, and the errors are in what the channel adds and drops.
-The theory says where to look.
-The channel shift is the direction every generation is pushed in, so it is the direction of long-run drift, and it can be measured before the loop is run.
-The values most at risk are those with a small inherited share, which a base-anchored loop forgets and a self-anchored loop can no longer correct.
-\tbd{Relate to the measured inherited shares of corrigibility-related behavior.}
+Drift is a route to misalignment in which no single step looks wrong.
+Each generation is trained faithfully on what the previous one did, and each is only a little more extreme than its parent.
+The law says where to look before the loop is run.
+What matters in the first model is the direction of each lean, however small, and what matters in the loop is its gain.
+Both can be measured in advance: the leans on a fixed set of test items, and the gain in a single generation.
+\tbd{Relate to the measured leans of the corrigibility traits in the two model families.}
 
-%% P: is drift good or bad. Two readings; the theory does not decide; what would: a stated benchmark.
+%% P: is drift good or bad. Two readings; what the law does and does not say; the need for a stated benchmark.
 \paragraph{Is value drift good or bad?}
 Drift can be read as corruption or as reflection.
 On the first reading, the values of the first model were chosen with care and any movement away from them is a loss.
 On the second, a model that revises its values on reflection may improve them, and a loop that could not move would also be unable to fix a mistake, which is the hope behind automating alignment research.
-The theory is neutral between the two: the same bias term $b$ describes a channel that corrupts and one that corrects.
-What separates them is a benchmark stated in advance.
-\tbd{State ours: no drift; drift that reverts; or drift that the authors of the starting constitution would endorse on reflection, and how each is measured.}
+The law says which way values move, not which way they should.
+It does say that the drift it describes is not reflection: a response becomes more common because it was already the more common one, and for no other reason.
+A reinforced value can still be a good one. A model that leans toward honesty becomes more honest.
+But a value that should stay a balance is lost either way.
+Whether a given loop does better than this is an empirical question, and answering it takes a benchmark stated in advance.
+\tbd{State ours: no drift; drift that reverts; or drift that the authors of the first model's values would endorse on reflection, and how each is measured.}
 
-%% P: lock-in. What is locked in under each anchor; the fixed point belongs to the pipeline, not the model;
-%% corrigibility as the case that matters. Placeholder for the paper Jonathan shared.
+%% P: lock-in. Under the law drift ends in lock-in; what is locked in; corrigibility as the case that matters.
 \paragraph{Value lock-in.}
-The opposite failure is a loop that cannot move \cite{finnveden2022lockin,macaskill2022,qiu2025lockin}.
-\Cref{thm:base} shows what a base-anchored loop locks in: the fixed point depends on the base model and the channel, and not on the values the first generation started with.
-So what persists is the pipeline's bias, whatever the developer put into the first model.
-A self-anchored loop with a faithful channel locks in the opposite thing: the values the channel cannot see stay exactly where they are.
+Lock-in is usually set against drift, as the failure of a loop that cannot move \cite{finnveden2022lockin,macaskill2022,qiu2025lockin}.
+Under the law the two are stages of one process.
+A chain drifts until its traits are near zero or one, and a trait near zero or one no longer moves, because the response that could pull it back is almost never given.
+What is locked in is the direction of each of the first model's leanings and none of its balances.
 Corrigibility is the case that matters most.
-If accepting correction is a value that shows little in ordinary outputs, then one kind of loop forgets it and the other can never restore it once it is gone, and only an intervention outside the channel can hold it in place.
+A model that accepts correction in most cases becomes one that always does, and a model that objects in most cases becomes one that cannot be corrected.
+The first model decides which, and after enough generations there is no response left for an intervention to reinforce.
 \tbd{Discuss the paper Jonathan shared.}
 
 %% P: limitations, plainly.
 \paragraph{Limitations.}
-Our loop is a toy.
-It uses one model family at 27B parameters, low-rank adapters and a few generations, and a real successor would be a larger model trained on far more data.
-The theory is linear and treats values as a fixed set of coordinates, so it cannot describe a model that acquires a value none of our evaluations measures.
-The channel is assumed to be the same in every generation, which a model that plans around the loop would violate, and \cref{sec:exp-misaligned} only begins to test this.
-The elicited constitution is an instrument with its own noise, and the evaluations are judged in part by language models.
+Our loops are toys.
+They use two model families of 20B and 27B parameters, low-rank adapters and a few generations, and a real successor would be a larger model trained on far more data, most of it not written by its predecessor.
+The theory treats a value as a set of independent traits with two responses each and one gain for all of them.
+Real values are graded and related to one another, the gain may differ between traits, and a chain whose gain is at or below one does not reinforce at all.
+The law also describes a learner that does not plan around the loop, which a misaligned model might, and \cref{sec:exp-misaligned} only begins to test this.
+The evaluations measure traits on fixed items, which are a sample of the situations a model meets, and the values in free answers are read by a language model.
 \tbd{Add limitations found in the experiments.}

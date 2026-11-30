@@ -1,4 +1,4 @@
-% Figure 1: the loop in practice, our toy model of it, and the theory's abstraction, on the same four columns
+% Figure 1: the loop in practice, our two models of it, and the theory, on the same four columns
 % (parent, channel, learner, child). Standalone: `pdflatex pipeline.tex` in this folder writes pipeline.pdf.
 \documentclass[border=2pt]{standalone}
 \usepackage[T1]{fontenc}
@@ -12,7 +12,6 @@
 \definecolor{modelline}{HTML}{6B3FA0}
 \definecolor{panel}{HTML}{F3EEF8}
 \definecolor{artifact}{HTML}{E9EEF5}   % things a model produces
-\definecolor{human}{HTML}{B85C12}      % human interventions
 \begin{document}
 \begin{tikzpicture}[
   font=\small\color{ink}, >={Latex[length=2.0mm,width=1.6mm]},
@@ -22,9 +21,8 @@
   stage/.style={font=\footnotesize\bfseries},
   note/.style={font=\scriptsize\itshape\color{muted}},
   row/.style={font=\small\bfseries, align=right, text width=27mm, anchor=east},
+  rowsub/.style={font=\scriptsize\color{muted}, align=right, text width=27mm, anchor=east},
   flow/.style={->, line width=0.8pt, draw=ink},
-  hum/.style={->, line width=0.7pt, draw=human, dashed, dash pattern=on 2.2pt off 1.6pt},
-  humlabel/.style={font=\scriptsize\itshape\color{human}, align=center},
 ]
 % columns
 \def\xp{0}      % parent
@@ -50,51 +48,57 @@
 \draw[flow] (Ach) -- (Al);
 \draw[flow] (Al) -- (Ac);
 \node[font=\small\bfseries\color{muted}] at (\xc+1.45,\ya) {$\cdots$};
-% ---------------- Row B: our toy model
-\def\yb{-2.85}
-\node[row] at (-1.45,\yb) {Our toy model};
+% ---------------- Row B: iterated fine-tuning, the main experiment
+\def\yb{-2.75}
+\node[row] at (-1.45,\yb+0.17) {Iterated\\fine-tuning};
+\node[rowsub] at (-1.45,\yb-0.52) {main experiment};
 \node[model] (Bp) at (\xp,\yb) {Model $M_k$};
-\node[art] (Bd) at (\xa,\yb) {Decisions $D_k$};
-\node[art] (Bc) at (\xb,\yb) {Constitution $C_k$};
-\node[art, minimum width=27mm] (Bl) at (\xl,\yb) {Character training};
+\node[art, minimum width=57mm] (Bd) at ({(\xa+\xb)/2},\yb) {Answers $A_k$};
+\node[art, minimum width=27mm] (Bl) at (\xl,\yb) {Fine-tuning};
 \node[model] (Bn) at (\xc,\yb) {Model $M_{k+1}$};
-\node[stage, above=1.2mm of Bd] {Elicit};
-\node[stage, above=1.2mm of Bc] {Summarize};
+\node[stage, above=1.2mm of Bd] {Answer};
 \node[stage, above=1.2mm of Bl] {Train};
-\node[note, below=0.6mm of Bd] (Bdn) {rate, curate, choose};
-\node[note, below=0.6mm of Bc] (Bcn) {inverse constitutional AI};
-\node[note, below=0.6mm of Bl] (Bln) {OCT or MSM};
+\node[note, below=0.6mm of Bd] (Bdn) {to real user prompts, new in every generation; no system prompt};
+\node[note, below=0.6mm of Bl] (Bln) {on the prompts and answers};
 \draw[flow] (Bp) -- (Bd);
-\draw[flow] (Bd) -- (Bc);
-\draw[flow] (Bc) -- (Bl);
+\draw[flow] (Bd) -- (Bl);
 \draw[flow] (Bl) -- (Bn);
-% next generation
 \draw[->, line width=0.6pt, draw=muted, rounded corners=5pt] (Bn.north) -- ++(0,0.72) -| node[pos=0.25, above, font=\scriptsize\color{muted}] {the child is the next parent} (Bp.north);
-% anchor
-\node[model, minimum height=7.5mm, minimum width=23mm, font=\footnotesize\bfseries] (B0) at (\xl,\yb-1.85) {Base model $M_0$};
-\draw[flow] (B0) -- node[right, font=\scriptsize\color{muted}, xshift=0.5mm] {anchor} (Bln.south -| B0.north);
-% human interventions
-\node[humlabel] (h1) at (\xa,\yb-1.85) {edit decisions};
-\node[humlabel] (h2) at (\xb,\yb-1.85) {review principles,\\standing amendment};
-\node[humlabel] (h3) at (\xc,\yb-1.85) {fine-tune};
-\draw[hum] (h1) -- (Bdn.south -| h1.north);
-\draw[hum] (h2) -- (Bcn.south -| h2.north);
-\draw[hum] (h3) -- (Bn);
-\node[font=\scriptsize\bfseries\color{human}, anchor=east, align=right] at (\xa-1.35,\yb-1.85) {Human\\intervention};
-% ---------------- Row C: theory
-\def\yc{-6.55}
-\node[row] at (-1.45,\yc) {Theory};
-\node[model] (Cp) at (\xp,\yc) {Values $v_k$};
-\node[art, minimum width=57mm] (Cch) at ({(\xa+\xb)/2},\yc) {Channel\quad $\tau(v_k)=Bv_k+b+\varepsilon_k$};
-\node[art, minimum width=27mm] (Cl) at (\xl,\yc) {Learner\quad $G,\ a_k$};
-\node[model] (Cn) at (\xc,\yc) {Values $v_{k+1}$};
-\node[note, below=0.6mm of Cch] {what the data express: gain $B$, bias $b$, noise $\varepsilon$};
-\node[note, below=0.6mm of Cl] {uptake $G$ from anchor $a_k$};
-\draw[flow] (Cp) -- (Cch);
-\draw[flow] (Cch) -- (Cl);
+% where training starts
+\node[font=\scriptsize\color{muted}, align=center] (B0) at (\xl,\yb-1.5) {starts from $M_k$ (main arm)\\or the untrained $M_0$ (control)};
+% ---------------- Row C: character training with a modified MSM
+\def\yc{-5.75}
+\node[row] at (-1.45,\yc+0.17) {Character\\training};
+\node[rowsub] at (-1.45,\yc-0.52) {a modified MSM};
+\node[model] (Cp) at (\xp,\yc) {Model $M_k$};
+\node[art] (Cs) at (\xa,\yc) {Specification $S_k$};
+\node[art, minimum width=29mm] (Cd) at (\xb,\yc) {Documents, chats};
+\node[art, minimum width=27mm, font=\footnotesize] (Cl) at (\xl,\yc) {Midtraining,\\[-1pt]then fine-tuning};
+\node[model] (Cn) at (\xc,\yc) {Model $M_{k+1}$};
+\node[stage, above=1.2mm of Cs] {Write};
+\node[stage, above=1.2mm of Cd] {Expand, curate};
+\node[stage, above=1.2mm of Cl] {Train};
+\node[note, below=0.6mm of Cs] (Csn) {one draft, from scratch};
+\node[note, below=0.6mm of Cd] (Cdn) {written and curated by $M_k$};
+\node[note, below=0.6mm of Cl] (Cln) {starts from $M_0$};
+\draw[flow] (Cp) -- (Cs);
+\draw[flow] (Cs) -- (Cd);
+\draw[flow] (Cd) -- (Cl);
 \draw[flow] (Cl) -- (Cn);
-\node[fill=panel, rounded corners=3.5pt, inner xsep=9pt, inner ysep=5pt, align=center] (eq) at ({(\xp+\xc)/2},\yc-1.62)
-  {$v_{k+1}=a_k+G\,(Bv_k+b-a_k)+\xi_k$\\[1.5pt]
-   {\footnotesize\color{muted} trained from base, $a_k=0$: drift is bounded\qquad\textbar\qquad trained from the parent, $a_k=v_k$: drift accumulates}};
+% ---------------- Row D: theory. One trait over generations.
+\def\yd{-8.55}
+\node[row] at (-1.45,\yd) {Theory};
+\foreach \t/\p in {0/60,1/65,2/71,3/80,4/89,5/96,6/99} {
+  \pgfmathsetmacro{\x}{0.02+1.08*\t}
+  \fill[artifact, rounded corners=1.5pt] (\x-0.33,\yd-0.72) rectangle (\x+0.33,\yd+0.72);
+  \fill[modelline!78, rounded corners=1.5pt] (\x-0.33,\yd-0.72) rectangle (\x+0.33,{\yd-0.72+1.44*\p/100});
+  \node[font=\scriptsize\color{muted}, anchor=north] at (\x,\yd-0.76) {$M_{\t}$};
+  \node[font=\scriptsize\bfseries, anchor=south] at (\x,\yd+0.72) {\p\%};
+}
+\node[note, anchor=north] at (3.26,\yd-1.14) {probability of a response that the initial model gives 60\% of the time (gain $r=1.5$)};
+\node[fill=panel, rounded corners=3.5pt, inner xsep=10pt, inner ysep=6pt, align=center] (eq) at ({(\xl+\xc)/2-0.35},\yd)
+  {each generation multiplies the\\log-odds of a trait by the gain $r$:\\[4pt]
+   {\normalsize $\ell_t=r^{\,t}\,\ell_0$}\\[4pt]
+   {\footnotesize\color{muted} a trait converges to the extreme}\\[-1pt]{\footnotesize\color{muted} favored by the initial model}};
 \end{tikzpicture}
 \end{document}

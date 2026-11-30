@@ -1,52 +1,37 @@
 \section{Proofs}
 \label{app:proofs}
 
-\subsection{Proof of \cref{prop:onegen}}
-$L_k$ is a quadratic in $u$ with Hessian $nF+\lambda P\succ 0$, so it has a unique minimizer, given by $\nabla L_k(u)=0$:
+\subsection{Proof of \cref{thm:reinforce}}
+By \cref{ass:gain}, $\ell_{t+1}=r\,\ell_t$, so $\ell_t=r^{\,t}\ell_0$ by induction on $t$.
+Since $p=1/(1+e^{-\ell})$ and $e^{-\ell_0}=(1-p_0)/p_0$,
 \[
-nF\big(u-\tau(v_k)\big)-\sqrt n\,\zeta_k+\lambda P\,(u-a_k)=0 .
+p_t=\frac{1}{1+e^{-r^t\ell_0}}=\frac{1}{1+\big((1-p_0)/p_0\big)^{r^t}}=\frac{p_0^{\,r^t}}{p_0^{\,r^t}+(1-p_0)^{\,r^t}} ,
 \]
-Writing $nF\,(u-\tau(v_k))=nF\,(u-a_k)-nF\,(\tau(v_k)-a_k)$ and solving for $u-a_k$,
+which is \cref{eq:law}.
+
+(a) Let $r>1$. If $p_0>\tfrac12$, then $\ell_0>0$ and $r^{\,t}\ell_0$ increases to infinity, so $p_t$ increases to $1$. If $p_0<\tfrac12$, then $\ell_0<0$ and $r^{\,t}\ell_0$ decreases to minus infinity, so $p_t$ decreases to $0$.
+
+(b) The distance of $p_t$ from its limit is $1/(1+e^{|\ell_t|})$, which is at most $\varepsilon$ if and only if $|\ell_t|\ge L_\varepsilon$.
+Since $|\ell_t|=r^{\,t}|\ell_0|$ is increasing in $t$, this holds if and only if $t\ge\ln(L_\varepsilon/|\ell_0|)/\ln r$. \qed
+
+\subsection{Derivation of \cref{eq:r}}
+Let the parent choose between two responses with logits $z_1$ and $z_2$, so that its log-odds at temperature one are $\ell=z_1-z_2$.
+When responses are sampled at temperature $\tau$, their odds are $e^{(z_1-z_2)/\tau}$, so the log-odds of the training data are $\ell/\tau$.
+Suppose that a learner with exponent $\rho\ge1$ that fits its data completely has log-odds $\rho$ times those of the data, where $\rho=1$ corresponds to a learner that matches its data, and that training moves the child's log-odds a fraction $\alpha\in(0,1]$ of the way from their initial value to this target.
+A child initialized from its parent starts at $\ell_t$, and therefore
 \[
-u=a_k+(nF+\lambda P)^{-1}nF\,\big(\tau(v_k)-a_k\big)+(nF+\lambda P)^{-1}\sqrt n\,\zeta_k .
+\ell_{t+1}=\ell_t+\alpha\Big(\frac{\rho}{\tau}\,\ell_t-\ell_t\Big)=\Big(1+\alpha\Big(\frac{\rho}{\tau}-1\Big)\Big)\,\ell_t ,
 \]
-The first matrix is $G$. The last term is $\xi_k$, a centered Gaussian with covariance $(nF+\lambda P)^{-1}\,nF\,(nF+\lambda P)^{-1}$ because $\zeta_k\sim\mathcal N(0,F)$.
-Under \cref{ass:separable} all matrices are diagonal, $g_j=nf_j/(nf_j+\lambda)$, and
+which is \cref{ass:gain} with the gain of \cref{eq:r}.
+
+If every child is instead initialized from the base model, whose log-odds are $\ell_0$, the same reasoning gives $\ell_{t+1}=(1-\alpha)\,\ell_0+\alpha\frac{\rho}{\tau}\,\ell_t$.
+When $\alpha\rho/\tau<1$, the log-odds converge to $\ell_0\,(1-\alpha)/(1-\alpha\rho/\tau)$, and otherwise they diverge as in \cref{thm:reinforce}.
+
+\subsection{Sampling Noise}
+Suppose that $n$ training examples exercise the trait, of which $k\sim\mathrm{Binomial}(n,p_0)$ show the first response, with $p_0>\tfrac12$.
+By Hoeffding's inequality, the data favor the other response with probability
 \[
-\Var(\xi_{k,j})=\frac{nf_j}{(nf_j+\lambda)^2}=\frac{1}{\lambda}\cdot\frac{nf_j}{nf_j+\lambda}\cdot\frac{\lambda}{nf_j+\lambda}=\frac{g_j(1-g_j)}{\lambda}. \qed
+\Pr\big[k/n\le\tfrac12\big]\le\exp\!\big(-2n\,(p_0-\tfrac12)^2\big),
 \]
-
-\subsection{Proof of \cref{thm:base}}
-With $a_k=0$, \cref{eq:onegen} reads $v_{k+1,j}=h_jv_{k,j}+g_jb_j+\xi_{k,j}$ with $h_j=g_j\beta_j$. Unrolling,
-\[
-v_{k,j}=h_j^{\,k}v_{0,j}+g_jb_j\sum_{i=0}^{k-1}h_j^{\,i}+\sum_{i=0}^{k-1}h_j^{\,k-1-i}\,\xi_{i,j}.
-\]
-Since $h_j<1$, the first sum is $(1-h_j^{\,k})/(1-h_j)$, which gives the mean. The $\xi_{i,j}$ are independent with variance $s_j^2$, so the variance is $s_j^2\sum_{i=0}^{k-1}h_j^{\,2i}=s_j^2(1-h_j^{\,2k})/(1-h_j^{\,2})$.
-$v_{k,j}$ is Gaussian for every $k$, its mean tends to $v_j^{*}$ and its variance to $s_j^2/(1-h_j^2)$, and the coordinates are independent, which gives the limit. \qed
-
-\subsection{Proof of \cref{thm:self}}
-With $a_k=v_k$, \cref{eq:onegen} reads $v_{k+1,j}=v_{k,j}+g_j(\beta_jv_{k,j}+b_j-v_{k,j})+\xi_{k,j}=m_jv_{k,j}+g_jb_j+\xi_{k,j}$.
-
-(i) If $\beta_j=1$ then $m_j=1$ and $v_{k,j}=v_{0,j}+k\,g_jb_j+\sum_{i<k}\xi_{i,j}$.
-
-(ii) If $\beta_j\ne1$ and $g_j>0$ then $m_j\ne 1$ and, as in the proof of \cref{thm:base}, $\E\,v_{k,j}=m_j^{\,k}v_{0,j}+g_jb_j(1-m_j^{\,k})/(1-m_j)$ with $1-m_j=g_j(1-\beta_j)$, and $\Var\,v_{k,j}=s_j^2(1-m_j^{\,2k})/(1-m_j^{\,2})$.
-If $0\le\beta_j<1$ then $0\le m_j<1$ and both converge. If $\beta_j>1$ then $m_j>1$ and both grow like $m_j^{\,k}$ and $m_j^{\,2k}$.
-
-(iii) If $f_j=0$ then $g_j=0$, $m_j=1$ and $s_j^2=0$, so $v_{k+1,j}=v_{k,j}$. \qed
-
-\subsection{Proofs of the corollaries}
-\emph{\Cref{cor:anchor}.} For $0\le\beta_j<1$ the fixed points are $v^{*}_{j,\mathrm{base}}=g_jb_j/(1-g_j\beta_j)$ and $v^{*}_{j,\mathrm{self}}=b_j/(1-\beta_j)$. Their ratio is $g_j(1-\beta_j)/(1-g_j\beta_j)$, which is at most one because $g_j(1-\beta_j)\le 1-g_j\beta_j$ is equivalent to $g_j\le 1$. For $\beta_j\ge1$ and $g_j>0$ the self-anchored recursion has $m_j\ge 1$, while the base-anchored one is stable when $g_j\beta_j<1$.
-
-\emph{\Cref{cor:dose}.} From $h_j=\beta_jg_j$ and $g_j/(1-g_j)=nf_j/\lambda$.
-
-\emph{\Cref{cor:interventions}.} (a) Replace $b_j$ by $b_j+c_j$ in $v_j^{*}$; if $f_j=0$ then $g_j=0$. (b) The recursions are linear, so a displacement added at one generation is multiplied by $h_j$, or by $m_j$, in each later generation. (c) Scaling the expressed deviation scales $\beta_j$; apply \cref{thm:self}(ii). \qed
-
-\subsection{The non-separable case}
-Without \cref{ass:separable}, a base-anchored chain follows $v_{k+1}=GBv_k+Gb+\xi_k$ with $\xi_k\sim\mathcal N(0,Q)$, $Q=(nF+\lambda P)^{-1}nF(nF+\lambda P)^{-1}$.
-If the spectral radius of $GB$ is below one, then $\E\,v_k=(GB)^kv_0+\big(I-(GB)^k\big)v^{*}$ with $v^{*}=(I-GB)^{-1}Gb$, and the covariance of $v_k$ converges to the unique solution $\Sigma$ of the discrete Lyapunov equation $\Sigma=(GB)\,\Sigma\,(GB)^{\top}+Q$.
-A self-anchored chain follows $v_{k+1}=\big(I-G(I-B)\big)v_k+Gb+\xi_k$, and the same statements hold with $I-G(I-B)$ in place of $GB$.
-In this case the inherited share of \cref{def:inherited} is the matrix $GB$, estimated by regressing the children's profiles on their parents' over several parents.
-
-\subsection{The remark on iterated learning}
-Let $\beta_j=1$, $b_j=0$ and $a_k=0$. The posterior over the child's coordinate $j$ has precision $nf_j+\lambda$, so a learner that samples from it adds independent noise of variance $1/(nf_j+\lambda)=(1-g_j)/\lambda$ to the minimizer of $L_k$.
-The noise per generation is then $g_j(1-g_j)/\lambda+(1-g_j)/\lambda=(1-g_j^2)/\lambda$, and the stationary variance is $\big((1-g_j^2)/\lambda\big)/(1-g_j^2)=1/\lambda$, the prior variance. \qed
+which is below $2\%$ once $p_0-\tfrac12\ge1.4/\sqrt n$.
+Sampling noise can therefore change the direction of a trait only when its initial value is within roughly $1/\sqrt n$ of one half.

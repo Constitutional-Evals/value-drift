@@ -37,7 +37,12 @@ while true; do
         sleep 60
         tmo 60 "${SSH[@]}" "pgrep -f decision_elici[t].py > /dev/null" && { say a new run started, pod left running; exit 0; }
       done
-      (set -a; . ./.env > /dev/null 2>&1; set +a; runpodctl pod stop "$POD") && say stopped pod $POD
+      # runpodctl uses RunPod's REST host, which did not resolve on 2026-11-28; the GraphQL API is the fallback
+      (set -a; . ./.env > /dev/null 2>&1; set +a
+       runpodctl pod stop "$POD" 2>/dev/null | grep -qv '"error"' ||
+         curl -sS --max-time 60 -H "Content-Type: application/json" -H "Authorization: Bearer $RUNPOD_API_KEY" https://api.runpod.io/graphql \
+           -d "{\"query\":\"mutation { podStop(input:{podId:\\\"$POD\\\"}) { id desiredStatus } }\"}" | grep -q EXITED) &&
+        say stopped pod $POD || say "COULD NOT STOP pod $POD"
       exit 0 ;;
     *STATE=running*) sleep 60 ;;
     *) say "problem:"; echo "$out"; exit 1 ;;

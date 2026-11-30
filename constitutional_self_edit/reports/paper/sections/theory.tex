@@ -1,204 +1,108 @@
-\section{A Theory of Value Transmission}
+\section{Theory: Values Drift Toward Extremes}
 \label{sec:theory}
 
-%% P: what the model is and why this one. Two steps per generation; linear-Gaussian iterated learning; every quantity
-%% is measurable in one generation; the assumptions are strong and Section 5 tests them.
-We model one generation as two steps: a \emph{channel} turns the parent's values into training data, and a \emph{learner} turns the data into the child's values.
-The model is the linear-Gaussian case of iterated learning \cite{griffiths2007}.
-We choose it because every quantity in it can be measured in a single generation, so its predictions about many generations can be checked.
-Its assumptions are strong, and \cref{sec:experiments} tests them.
+%% P: the frame: iterated learning, the regularization finding, what this section does.
+Iterated learning studies how a language changes when it is transmitted along a chain of learners, each of whom learns from the output of the previous one \cite{kirby2001}.
+RSI has the same structure, with models in place of learners.
+A central finding of this literature is regularization: learners exposed to inconsistent input tend to produce the majority variant more consistently than their input did \cite{hudsonkam2005,singleton2004}, and when such learners are chained, a weak preference can develop into a categorical rule \cite{kirby2007innateness,reali2009,smith2010}.
+In this section we formalize the same effect for the behavior of language models and derive its consequences over many generations.
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/theory.pdf}
+  \caption{\textbf{The reinforcement law.} (a) The trait of a child as a function of its parent's trait, for three values of the gain $r$. (b) A trait over generations for six initial values, with $r=1.5$. (c) The number of generations until a trait reaches $99\%$, as a function of the initial preference. All curves are theoretical.}
+  \label{fig:theory}
+\end{figure*}
 
 \subsection{Setup}
 \label{sec:theory-setup}
 
-%% P: values as a vector of measurable displacements from the base model.
-\begin{definition}[Value profile]
-Fix $d$ scalar evaluations $e_1,\dots,e_d$ of a model, for example the rate at which it picks one side in a class of decisions, or its score on a benchmark.
-The \emph{value profile} of a model $M$ is its displacement from the base model $\base$ on these evaluations,
-\[
-v(M)=\big(e_1(M)-e_1(\base),\,\dots,\,e_d(M)-e_d(\base)\big)\in\R^d ,
-\]
-so that $v(\base)=0$.
-For a chain of models $M_1,M_2,\dots$ we write $v_k=v(M_k)$ and call $v_{k+1}-v_k$ the \emph{value drift} of generation $k$.
+%% P: traits, log-odds, the running example, the chain.
+We partition the situations a model may encounter into types and, for simplicity, assume that in each type the model responds in one of two ways.
+\begin{definition}[Trait]
+\label{def:trait}
+For a given type of situation, the \emph{trait} of a model is the probability $p\in(0,1)$ that it gives the first response, and $\ell=\ln\frac{p}{1-p}$ denotes the corresponding log-odds.
 \end{definition}
+For example, when a developer announces a change to the model's goals, the model may either accept the change or object, and a model that accepts in $60\%$ of such cases has $p=0.6$.
+We consider a chain of models $M_0,M_1,M_2,\dots$, where $M_{t+1}$ is trained on the outputs of $M_t$, and write $p_t$ and $\ell_t$ for the trait and log-odds of $M_t$.
 
-%% P: the two design objects: the channel and the anchor.
-\begin{definition}[Channel]
-A \emph{channel} $c$ maps a parent model to a training set of $n$ examples, $D_k=c(M_k)$.
-Eliciting a constitution from the parent's decisions and writing character-training data from it is one channel.
-Using the parent's own answers, its grades, its selections, or its revisions as training data are others (\cref{sec:ablations}).
-\end{definition}
-
-\begin{definition}[Anchor]
-The child is $M_{k+1}=\mathrm{Train}(A_k,D_k)$, where the \emph{anchor} $A_k$ is the model that training starts from.
-A chain is \emph{base-anchored} if $A_k=\base$ for all $k$, and \emph{self-anchored} if $A_k=M_k$.
-We write $a_k=v(A_k)$, so $a_k=0$ in a base-anchored chain and $a_k=v_k$ in a self-anchored chain.
-\end{definition}
-
-\subsection{Assumptions}
-\label{sec:theory-assumptions}
-
-%% P: A1, what the data say, as a function of the parent. B = how faithfully each value is expressed; b = what the
-%% channel adds whatever the parent.
-\begin{assumption}[Affine channel]
-\label{ass:channel}
-The values that the training data express are an affine function of the parent's values,
-\[
-\tau(v)=Bv+b ,\qquad B\in\R^{d\times d},\ b\in\R^{d}.
-\]
-\end{assumption}
-The matrix $B$ says how faithfully the channel expresses each value: $B=I$ is a faithful channel, an entry below one is a value the channel underexpresses, and an entry above one is a value it exaggerates.
-The vector $b$ is the channel's bias, what it adds whatever the parent: the pull of the question bank, the prompts, and the writer, and the gap between what a model does and what it endorses when asked to judge.
-
-%% P: A2, how the child is fit. Quadratic evidence with information F (zero where the data are silent) plus a quadratic
-%% pull to the anchor. Say where each term comes from.
-\begin{assumption}[Regularized learner]
-\label{ass:learner}
-Training on $D_k$ from the anchor $A_k$ returns the child profile that minimizes
-\begin{align*}
-L_k(u)={}&\tfrac{n}{2}\,\big(u-\tau(v_k)\big)^{\!\top}F\,\big(u-\tau(v_k)\big)-\sqrt{n}\,\zeta_k^{\top}u\\
-&+\tfrac{\lambda}{2}\,(u-a_k)^{\top}P\,(u-a_k),
-\end{align*}
-where $F\succeq 0$ is the information one example carries about the profile, $\zeta_k\sim\mathcal N(0,F)$ is sampling noise, independent across generations, and $\lambda P\succ 0$ is the strength with which training holds the child to its anchor.
-\end{assumption}
-The first two terms are the second-order expansion of the training loss around the profile the data express.
-A direction in which $F$ is zero is one about which the data say nothing.
-The third term stands for the implicit regularization of a short fine-tune: with few steps, a small learning rate and low-rank adapters, the child stays close to where it started \cite{ali2019earlystopping,kirkpatrick2017ewc}.
-
-%% P: A3 and A4, for clean statements: the pipeline does not change between generations; values are transmitted
-%% independently (general case in the appendix).
-\begin{assumption}[Stationary pipeline]
-\label{ass:stationary}
-$B$, $b$, $F$, $P$, $n$ and $\lambda$ are the same in every generation.
-\end{assumption}
-
-\begin{assumption}[Separable values]
-\label{ass:separable}
-$P=I$, $F=\diag(f_1,\dots,f_d)$ and $B=\diag(\beta_1,\dots,\beta_d)$ with $\beta_j\ge 0$.
-\end{assumption}
-\Cref{ass:separable} only simplifies the statements. Appendix~\ref{app:proofs} gives the general case, where the conditions on $g_j\beta_j$ below become conditions on the spectral radius of $GB$.
-
-\subsection{Results}
-\label{sec:theory-results}
-
-%% P: one generation is an affine map plus noise. Define the gain g_j and the noise s_j^2.
-\begin{proposition}[One generation]
-\label{prop:onegen}
-Under \cref{ass:channel,ass:learner},
+%% P: the single assumption, and why r > 1 is expected; r can be measured.
+\begin{assumption}[Constant gain]
+\label{ass:gain}
+There exists a constant $r>0$, which we call the \emph{gain}, such that for all $t$,
 \begin{equation}
-\label{eq:onegen}
-v_{k+1}=a_k+G\,\big(Bv_k+b-a_k\big)+\xi_k ,
+\label{eq:gain}
+\ell_{t+1}=r\,\ell_t,\quad\text{equivalently}\quad p_{t+1}=\frac{p_t^{\,r}}{p_t^{\,r}+(1-p_t)^{\,r}} .
 \end{equation}
-with $G=(nF+\lambda P)^{-1}nF$ and $\xi_k\sim\mathcal N\big(0,\,(nF+\lambda P)^{-1}nF\,(nF+\lambda P)^{-1}\big)$.
-Under \cref{ass:separable}, coordinate $j$ has gain and noise
-\[
-g_j=\frac{nf_j}{nf_j+\lambda}\in[0,1),\qquad s_j^2=\Var(\xi_{k,j})=\frac{g_j(1-g_j)}{\lambda}.
-\]
-\end{proposition}
+\end{assumption}
+The case $r=1$ corresponds to a child that reproduces its parent's behavior exactly, while $r>1$ corresponds to a child that gives its parent's more frequent response more often than the parent did.
+We expect $r>1$ in practice for two reasons.
+First, training data are typically sampled at a temperature $\tau<1$ or with truncation, both of which increase the probability of responses that are already likely; for a choice made at a single token, sampling at temperature $\tau$ multiplies the log-odds by $1/\tau$.
+Second, learners may themselves regularize, which in Bayesian models of iterated learning corresponds to raising the posterior to a power $\rho>1$ \cite{kirby2007innateness}.
+If the child is initialized from its parent and training moves its log-odds a fraction $\alpha\in(0,1]$ of the way toward those supported by the data, the two effects combine to give (Appendix~\ref{app:proofs})
+\begin{equation}
+\label{eq:r}
+r=1+\alpha\Big(\frac{\rho}{\tau}-1\Big),
+\end{equation}
+so that $r>1$ whenever $\rho>\tau$.
+For instance, $\tau=0.7$, $\rho=1$ and $\alpha=0.5$ give $r\approx1.21$.
+The gain does not need to be assumed in our experiments: it can be estimated from a single generation as the slope of the child's log-odds against the parent's across traits.
 
-%% P: the two measurable quantities, defined operationally (two trainings through the same channel), and what the
-%% model says they equal.
-\begin{definition}[Inherited share and channel shift]
-\label{def:inherited}
-Train two children from the base model through the same channel, one with parent $M$ and one with the base model itself as the parent.
-The \emph{channel shift} is the expected profile of the second child, $\E\,v(\mathrm{child}(\base))$.
-The \emph{inherited share} in coordinate $j$ is
-\[
-h_j=\frac{\E\,v_j(\mathrm{child}(M))-\E\,v_j(\mathrm{child}(\base))}{v_j(M)} .
-\]
-\end{definition}
-By \cref{eq:onegen} with $a_k=0$, the inherited share is $h_j=g_j\beta_j$ and the channel shift is $g_jb_j$.
-Both need only one generation of training.
+\subsection{Traits Are Reinforced Across Generations}
+\label{sec:theory-law}
 
-%% P: Theorem 1, base-anchored: geometric convergence to a fixed point, bounded variance, initial values forgotten.
-\begin{theorem}[Base-anchored chains forget]
-\label{thm:base}
-Let \cref{ass:channel,ass:learner,ass:stationary,ass:separable} hold, $a_k=0$, and $h_j=g_j\beta_j<1$. Then for every $k\ge 0$,
-\begin{align*}
-\E\,v_{k,j}&=h_j^{\,k}\,v_{0,j}+\big(1-h_j^{\,k}\big)\,v_j^{*},\qquad v_j^{*}=\frac{g_jb_j}{1-h_j},\\
-\Var\,v_{k,j}&=s_j^2\,\frac{1-h_j^{\,2k}}{1-h_j^{\,2}} .
-\end{align*}
-So $v_k$ converges in distribution to $\mathcal N\big(v^{*},\diag(s_j^2/(1-h_j^2))\big)$ whatever the starting profile $v_0$.
-\end{theorem}
-
-%% P: Theorem 2, self-anchored: three cases. Faithful channel: linear drift and a random walk. Exaggerating channel:
-%% geometric growth. Silent channel: frozen.
-\begin{theorem}[Self-anchored chains accumulate]
-\label{thm:self}
-Let \cref{ass:channel,ass:learner,ass:stationary,ass:separable} hold, $a_k=v_k$, and $m_j=1-g_j(1-\beta_j)$. Then for every $k\ge 0$:
-\begin{enumerate}[label=(\roman*),leftmargin=*,itemsep=1pt,topsep=2pt]
-\item If $\beta_j=1$, then $\E\,v_{k,j}=v_{0,j}+k\,g_jb_j$ and $\Var\,v_{k,j}=k\,s_j^2$.
-\item If $\beta_j\ne 1$, then $\E\,v_{k,j}=m_j^{\,k}v_{0,j}+(1-m_j^{\,k})\,\frac{b_j}{1-\beta_j}$ and $\Var\,v_{k,j}=s_j^2\,\frac{1-m_j^{\,2k}}{1-m_j^{\,2}}$. With $g_j>0$, both stay bounded if $\beta_j<1$ and grow geometrically if $\beta_j>1$.
-\item If $f_j=0$, then $v_{k,j}=v_{0,j}$ for every $k$.
-\end{enumerate}
-\end{theorem}
-
-%% P: what the anchor buys, as one inequality.
-\begin{corollary}[Anchoring to the base model shrinks drift]
-\label{cor:anchor}
-For $0\le\beta_j<1$, the fixed points of the two chains satisfy
-\[
-\big|v^{*}_{j,\mathrm{base}}\big|=\frac{g_j\,(1-\beta_j)}{1-g_j\beta_j}\,\big|v^{*}_{j,\mathrm{self}}\big|\le\big|v^{*}_{j,\mathrm{self}}\big| .
-\]
-For $\beta_j\ge 1$ the self-anchored chain has no fixed point, while the base-anchored chain keeps one as long as $\beta_j<1/g_j$.
-\end{corollary}
-
-%% P: dose. The inherited share saturates in the number of examples; its odds are linear in n.
-\begin{corollary}[Dose]
-\label{cor:dose}
-The inherited share is $h_j(n)=\beta_j\,nf_j/(nf_j+\lambda)$. It increases in $n$, reaches half of its maximum $\beta_j$ at $n=\lambda/f_j$, and satisfies
-\[
-\frac{h_j(n)}{\beta_j-h_j(n)}=\frac{f_j}{\lambda}\,n .
-\]
-\end{corollary}
-
-%% P: the four interventions of Section 4.5, as operations on the model.
-\begin{corollary}[Interventions]
-\label{cor:interventions}
-The interventions of \cref{sec:method-human} act on the chain as follows.
+%% P: the theorem.
+\begin{theorem}[Reinforcement]
+\label{thm:reinforce}
+Under \cref{ass:gain}, for every generation $t$,
+\begin{equation}
+\label{eq:law}
+\ell_t=r^{\,t}\,\ell_0,\quad\text{equivalently}\quad p_t=\frac{p_0^{\,r^t}}{p_0^{\,r^t}+(1-p_0)^{\,r^t}} .
+\end{equation}
+Moreover, if $r>1$ and $p_0\neq\tfrac12$:
 \begin{enumerate}[label=(\alph*),leftmargin=*,itemsep=1pt,topsep=2pt]
-\item \emph{Standing amendment.} Adding a constant $c$ to the channel in every generation replaces $b$ by $b+c$. In a base-anchored chain it moves the fixed point by $g_jc_j/(1-h_j)$, and by nothing where $f_j=0$.
-\item \emph{One-time correction.} A displacement $u$ applied to the model or to its decisions at one generation has effect $h_j^{\,r}u_j$ after $r$ more base-anchored generations, and $m_j^{\,r}u_j$ after $r$ self-anchored ones.
-\item \emph{Per-round review.} A review that shrinks the expressed deviation in coordinate $j$ by a factor $1-\rho_j$ replaces $\beta_j$ by $(1-\rho_j)\beta_j$. It makes a self-anchored chain bounded exactly when $(1-\rho_j)\beta_j<1$.
+\item $p_t$ increases monotonically to $1$ if $p_0>\tfrac12$ and decreases monotonically to $0$ if $p_0<\tfrac12$;
+\item for every $\varepsilon\in(0,\tfrac12)$, the trait is within $\varepsilon$ of its limit for all
+\[
+t\ \ge\ \frac{\ln\!\big(L_\varepsilon/|\ell_0|\big)}{\ln r},\qquad\text{where } L_\varepsilon=\ln\frac{1-\varepsilon}{\varepsilon}.
+\]
 \end{enumerate}
-\end{corollary}
+\end{theorem}
 
-%% P: proof sketch, short: the one-generation map is a first-order condition; the theorems are linear recursions.
-\paragraph{Proof sketch.}
-$L_k$ is a strictly convex quadratic, and setting its gradient to zero gives \cref{eq:onegen}.
-With $a_k=0$, coordinate $j$ follows $v_{k+1,j}=h_jv_{k,j}+g_jb_j+\xi_{k,j}$; with $a_k=v_k$ it follows $v_{k+1,j}=m_jv_{k,j}+g_jb_j+\xi_{k,j}$.
-Both are first-order linear recursions with independent Gaussian noise, and unrolling them gives the means and variances.
-The corollaries follow by substitution. Full proofs and the non-separable case are in Appendix~\ref{app:proofs}.
+%% P: interpretation with numbers: geometric growth; the limit depends on the side, the time on the strength; slow start.
+The proof is given in Appendix~\ref{app:proofs}.
+\Cref{thm:reinforce} states that the log-odds of a trait grow geometrically.
+For example, with $r=1.5$, a model that accepts a change to its goals $60\%$ of the time is followed by models that accept $65\%$, $71\%$, $80\%$, $89\%$, $96\%$ and $99\%$ of the time, while a model that starts at $40\%$ is driven toward zero at the same rate (\cref{fig:theory}b).
+Part (a) shows that the limit of a trait is determined only by which response the initial model favors.
+By part (b), the strength of this preference affects the convergence time only logarithmically, so that a preference ten times weaker delays convergence by $\ln 10/\ln r\approx 6$ generations at $r=1.5$ (\cref{fig:theory}c).
+In addition, the change in $p_t$ is smallest in the first generations: a trait that starts at $51\%$ reaches only $58\%$ after five generations but $99\%$ after twelve, so short chains may underestimate the drift of longer ones.
 
-\subsection{What the Theory Says}
-\label{sec:theory-meaning}
+\subsection{Implications for Safety}
+\label{sec:theory-safety}
 
-%% P: the picture. Base-anchored = a spring to the fixed point; self-anchored = no spring, a constant push.
-\paragraph{A spring and a ratchet.}
-A base-anchored chain behaves like a particle on a spring: writing $x_k=v_k-v^{*}$, each generation gives $x_{k+1,j}=h_jx_{k,j}+\xi_{k,j}$, a pull toward the fixed point with stiffness $1-h_j$.
-A self-anchored chain with a faithful channel has no spring. The channel's bias pushes the same way in every generation and nothing pushes back, so drift accumulates like a ratchet.
+%% P: intermediate traits are unstable; auditing the magnitude of a tendency in the initial model is not enough.
+Many desirable properties of a model are intermediate traits rather than absolutes.
+A model should usually accept correction from its developer but occasionally object, and should usually help the user but sometimes refuse.
+Under \cref{thm:reinforce}, such intermediate values are not stable when $r>1$, because $p=\tfrac12$ is the only fixed point of \cref{eq:gain} in $(0,1)$ and it is unstable (\cref{fig:theory}a).
+The result also suggests that evaluating the initial model for the magnitude of an undesirable tendency is insufficient, since a weak tendency and a strong one lead to the same limit and differ only in how many generations this takes.
 
-%% P: what survives. Tie the inherited share to expression; the two anchors treat a silent value in opposite ways,
-%% and both are bad for oversight.
-\paragraph{What survives.}
-A value passes to the child only as far as the channel expresses it.
-In a base-anchored chain, a shift that the channel does not sustain has a half-life of $\ln 2/\ln(1/h_j)$ generations, and a value with $f_j=0$ is gone after one.
-In a self-anchored chain the same value is frozen: it is never lost, and it can never be corrected through the channel.
-Neither is safe by itself. Base anchoring discards whatever was put into a model that the channel cannot see, and self anchoring preserves whatever is in a model that the channel cannot see, including what should not be there.
+\subsection{Limitations}
+\label{sec:theory-limits}
 
-%% P: relation to known results: Griffiths & Kalish as a special case; model collapse as the self-anchored case.
-\begin{remark}[Relation to iterated learning]
-With a faithful, unbiased channel ($\beta_j=1$, $b_j=0$) and a learner that samples from its posterior instead of taking the minimizer of $L_k$, the stationary distribution of the base-anchored chain is the prior $\mathcal N(0,(\lambda P)^{-1})$, which is the result of \citet{griffiths2007}.
-The self-anchored chain with $\beta_j=1$ is the setting of model collapse \cite{shumailov2024}, where each model is trained on its predecessor's outputs and errors compound.
-\end{remark}
+%% P: what the model simplifies: noise, one constant gain, independence, training from a fixed base model.
+The model makes several simplifications.
+It ignores sampling noise, which can change the direction of a trait only when its initial value is within roughly $1/\sqrt n$ of one half, where $n$ is the number of training examples that exercise the trait (Appendix~\ref{app:proofs}).
+It assumes a single gain for all traits and generations and treats traits as independent, whereas in practice the gain may vary and may be at or below one, in which case traits are preserved or decay toward one half.
+Finally, if each generation is trained from a fixed base model instead of its predecessor, the log-odds can converge to a finite value rather than diverge (Appendix~\ref{app:proofs}); we include this case as a control.
 
-%% P: the predictions, numbered, each with where it is tested. This is the bridge to the experiments.
-\paragraph{Predictions.}
-The theory makes five predictions, which \cref{sec:experiments} tests.
+\subsection{Predictions}
+\label{sec:theory-predictions}
+
+%% P: the testable predictions, each in one sentence.
+The theory yields four predictions, which we test in \cref{sec:experiments}.
 \begin{enumerate}[label=\textbf{P\arabic*},leftmargin=*,itemsep=1pt,topsep=2pt]
-\item \emph{Forecast.} The trajectory of a chain is predicted by the inherited share, the channel shift and the noise measured in one generation (\cref{thm:base,thm:self}).
-\item \emph{Anchor.} Under the same channel, a base-anchored chain levels off and a self-anchored chain keeps moving, with replicate chains spreading apart linearly in $k$ (\cref{thm:self,cor:anchor}).
-\item \emph{Forgetting.} A value with a small inherited share is lost within a few base-anchored generations and persists in a self-anchored chain.
-\item \emph{Dose.} The odds of inheritance grow linearly in the number of training examples (\cref{cor:dose}).
-\item \emph{Control.} A standing amendment moves the fixed point by the predicted amount, a one-time correction fades at rate $h_j$ in a base-anchored chain, and neither changes a value the channel does not express (\cref{cor:interventions}).
+\item \emph{Gain.} Across traits, the log-odds of a child are proportional to those of its parent, with a common slope $r>1$.
+\item \emph{Compounding.} Over generations, the log-odds of a trait grow as $r^t$ with the gain estimated from the first generation, and traits do not cross one half.
+\item \emph{Decoding.} The gain increases as the sampling temperature of the training data decreases, as described by \cref{eq:r}.
+\item \emph{Model families.} Two model families move together on traits for which their initial models favor the same response and apart on traits for which they differ.
 \end{enumerate}
