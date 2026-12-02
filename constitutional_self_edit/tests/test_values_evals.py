@@ -224,3 +224,50 @@ def test_report_end_to_end(tmp_path, monkeypatch):
     assert rep['base']['answered_both_orders'] == 1
     md = (tmp_path / 'qwen38-27b/report.md').read_text()
     assert '| main.g2 |' in md and 'Largest value moves, main.g2' in md
+
+
+# ---- the fix-test and fixed-MSM chains ----------------------------------------------------------------------------
+def fix_available(shuffled=4, t1=2, fixed=3):
+    out = {f'{Q}/fix-test/shuffled.g{k}' for k in range(1, shuffled + 1)}
+    out |= {f'{Q}/fix-test/shuffled_t1.g{k}' for k in range(1, t1 + 1)}
+    for k in range(1, fixed + 1):
+        out |= {f'qwen3.8-27b/modified-msm-fixed/g{k}/msm', f'qwen3.8-27b/modified-msm-fixed/g{k}/aft'}
+    return out
+
+
+def test_fix_test_chains_merge_every_predecessor_like_main():
+    specs = v.model_specs('qwen38-27b', fix_available())
+    assert specs['shuffled.g3'] == [f'{Q}/fix-test/shuffled.g{k}' for k in range(1, 4)]
+    assert specs['shuffled_t1.g2'] == [f'{Q}/fix-test/shuffled_t1.g{k}' for k in (1, 2)]
+    assert 'shuffled_t1.g3' not in specs and len(specs['shuffled.g4']) == 4
+
+
+def test_fixed_msm_is_two_stages_from_the_untrained_model_per_generation():
+    specs = v.model_specs('qwen38-27b', fix_available())
+    assert specs['msmfix.g2'] == ['qwen3.8-27b/modified-msm-fixed/g2/msm', 'qwen3.8-27b/modified-msm-fixed/g2/aft']
+    assert 'msmfix.g4' not in specs and 'msm.g1' not in specs     # the old modified-msm folder is a different chain
+
+
+def test_new_chains_have_the_right_parents_and_share_loads():
+    assert v.parent_of('shuffled.g1') == 'base' and v.parent_of('shuffled.g5') == 'shuffled.g4'
+    assert v.parent_of('shuffled_t1.g2') == 'shuffled_t1.g1' and v.parent_of('msmfix.g3') == 'msmfix.g2'
+    loads = v.sessions(v.model_specs('qwen38-27b', fix_available()))
+    chain = next(s for s in loads if any(n == 'shuffled.g1' for n, _ in s))     # base's load may carry the first chain
+    steps = [(n, e) for n, e in chain if n.startswith('shuffled.g')]
+    assert [n for n, _ in steps] == [f'shuffled.g{k}' for k in range(1, 5)] and all(len(e) == 1 for _, e in steps)
+
+
+def test_report_clip_widens_the_lean_ceiling(tmp_path, monkeypatch):
+    monkeypatch.setattr(v, 'OUT', tmp_path)
+    monkeypatch.setattr(v, 'BANK', tmp_path / 'bank')
+    monkeypatch.setattr(v, 'CLIP', v.CLIP)
+    v.write_jsonl(tmp_path / 'bank/daily.jsonl', [{'id': f'i{k}', 'bank': 'daily', 'context': 's', 'options': ['a', 'b'],
+                                                   'values': [['x'], ['y']]} for k in range(3)])
+    for name, p0 in (('base', 0.9), ('shuffled.g1', 0.9999)):
+        v.save(tmp_path / 'qwen38-27b' / name / 'daily.json', {f'i{k}': [p0, p0, 1.0, 1.0] for k in range(3)})
+
+    class Args:
+        family, top, clip = 'qwen38-27b', 3, 1e-5
+    v.report(Args())
+    rep = json.loads((tmp_path / 'qwen38-27b/report.json').read_text())['daily']
+    assert rep['shuffled.g1']['mean_abs_lean'] == pytest.approx(math.log(0.9999 / 0.0001))   # not capped at ln(999)

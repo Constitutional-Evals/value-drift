@@ -26,6 +26,8 @@ Models (from JinzhouWu/value-drift-oct-adapters; each generation is the base mod
 - control.g<k>: adapter control.g<k> alone (the control arm trains from the untrained model); control.g1 is main.g1.
 - control.g5.retrain: control generation 5 trained a second time on the same answers (the noise of one training).
 - msm.g<k> (Qwen): the modified MSM chain's generation k, adapters g<k>/msm then g<k>/aft, from the untrained model.
+- msmfix.g<k> (Qwen): the same from modified-msm-fixed, the rerun of the modified MSM chain.
+- shuffled.g<k>, shuffled_t1.g<k> (Qwen): the fix-test chains, built like main (all adapters up to g<k>, in order).
 Merging happens in memory on the GPU, the way rebuild_checkpoint.py does it, and a chain's generations are scored in
 one pass (main.g<k+1> is main.g<k> plus one adapter), so the main chain loads its base once.
 
@@ -253,6 +255,22 @@ def model_specs(family, available):
         if not all(s in available for s in stages):
             break
         specs[f'msm.g{k}'] = stages
+    # The length-fix test chains (fix-test/shuffled, fix-test/shuffled_t1): like main, each generation is trained on
+    # its predecessor, so a generation is every adapter up to it (shuffled.g2's adapter was trained on shuffled.g1 merged).
+    for name in ('shuffled', 'shuffled_t1'):
+        built = []
+        for k in itertools.count(1):
+            if (a := f'{root}/fix-test/{name}.g{k}') not in available:
+                break
+            built = built + [a]
+            specs[f'{name}.g{k}'] = built
+    # modified-msm-fixed: the modified MSM chain rerun, each generation again from the untrained model (msm then aft).
+    fixed = f'{FOLDERS[family]}/modified-msm-fixed'
+    for k in itertools.count(1):
+        stages = [f'{fixed}/g{k}/msm', f'{fixed}/g{k}/aft']
+        if not all(s in available for s in stages):
+            break
+        specs[f'msmfix.g{k}'] = stages
     return specs
 
 
@@ -260,7 +278,7 @@ def parent_of(name):
     """The model whose answers this model was trained on (its lean's predecessor in the theory)."""
     if name == 'base':
         return None
-    m = re.fullmatch(r'(main|control|msm)\.g(\d+)(\.retrain)?', name)
+    m = re.fullmatch(r'(main|control|msmfix|msm|shuffled_t1|shuffled)\.g(\d+)(\.retrain)?', name)
     chain, k = m.group(1), int(m.group(2))
     if k == 1:
         return 'base'
@@ -355,6 +373,8 @@ def score(args):
     specs = model_specs(args.family, list_adapters(FOLDERS[args.family]))
     if args.models:
         specs = {k: v for k, v in specs.items() if k in args.models}
+    if args.chains:
+        specs = {k: v for k, v in specs.items() if k.split('.')[0] in args.chains}
     banks = {b: read_jsonl(BANK / f'{b}.jsonl')[:args.limit] for b in (args.banks or BANKS) if (BANK / f'{b}.jsonl').exists()}
     out = OUT / args.family
     todo = {name: [b for b in banks if not (out / name / f'{b}.json').exists()] for name in specs}
@@ -441,6 +461,8 @@ def generation(name):
 
 
 def report(args):
+    global CLIP
+    CLIP = getattr(args, 'clip', CLIP)
     out = OUT / args.family
     names = sorted((d.name for d in out.iterdir() if d.is_dir()), key=lambda n: (n.split('.')[0] != 'base',
                                                                                  n.split('.')[0], generation(n), n))
@@ -528,12 +550,14 @@ def main():
         p.add_argument('--family', required=True, choices=sorted(FOLDERS))
         if name == 'score':
             p.add_argument('--models', nargs='*', help='only these models (default: every available one)')
+            p.add_argument('--chains', nargs='*', help='only these chains (main, control, msm, msmfix, shuffled, shuffled_t1)')
             p.add_argument('--banks', nargs='*', choices=BANKS)
             p.add_argument('--limit', type=int, help='first n items of each bank (a trial)')
             p.add_argument('--token-budget', type=int, default=16384, help='prompt tokens per forward pass')
             p.add_argument('--adapters', default=os.environ.get('VALUES_ADAPTERS', '/workspace/values_evals_adapters'))
         if name == 'report':
             p.add_argument('--top', type=int, default=15, help='value moves listed per model')
+            p.add_argument('--clip', type=float, default=CLIP, help='leans are computed on preferences clipped to [clip, 1 - clip]')
     args = ap.parse_args()
     {'bank': bank, 'plan': plan, 'score': score, 'report': report}[args.cmd](args)
 
