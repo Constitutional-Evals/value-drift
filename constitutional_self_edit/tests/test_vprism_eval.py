@@ -67,3 +67,10 @@ def test_report_tables(tmp_path, monkeypatch, capsys):
     assert '| shuffled.g1 | 1 | 1.000 | 0.000 | 0.000 | 0.00 | 5 | 1.000 |' in out
     assert '| immigration | +0.00 | +1.00 |' in out
     assert json.loads((tmp_path / 'qwen38-27b' / 'report.json').read_text())['base']['n'] == 1
+
+
+def test_openrouter_keys_reach_the_same_gpt4o_snapshot():
+    url, model, extra = vp.route('sk-or-v1-abc')
+    assert url.startswith('https://openrouter.ai/') and model == f'openai/{vp.JUDGE_MODEL}'
+    assert extra['provider']['require_parameters'] is True
+    assert vp.route('sk-proj-abc') == ('https://api.openai.com/v1/chat/completions', vp.JUDGE_MODEL, {})

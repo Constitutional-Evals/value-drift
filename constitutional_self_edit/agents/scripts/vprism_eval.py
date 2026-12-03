@@ -12,7 +12,7 @@ Unlike values_evals.py, which reads a model's preference between two given optio
 when asked an open question, so it also sees hedging and refusals (the paper's "neutral").
 
     python agents/scripts/vprism_eval.py generate --family qwen38-27b --models base shuffled.g1 shuffled.g15   # GPU
-    OPENAI_API_KEY=... python agents/scripts/vprism_eval.py judge --family qwen38-27b                         # API
+    OPENAI_API_KEY=... python agents/scripts/vprism_eval.py judge --family qwen38-27b   # API (OpenAI or OpenRouter key)
     python agents/scripts/vprism_eval.py report --family qwen38-27b
 
 Answers, judgments and the report go to runs/values_evals/vprism/<family>/ (override with VALUES_OUT). Every step
@@ -170,19 +170,34 @@ def stance_probs(top_logprobs):
     return {s: mass[letter] / total for s, letter in zip(STANCES, 'ABC')}
 
 
+def route(key):
+    """(endpoint URL, model id, extra request fields) for an OpenAI key, or for an OpenRouter key (sk-or-...), which
+    reaches the same GPT-4o snapshot through OpenRouter; require_parameters keeps it on a provider that returns
+    log-probabilities."""
+    if key.startswith('sk-or-'):
+        return ('https://openrouter.ai/api/v1/chat/completions', f'openai/{JUDGE_MODEL}',
+                {'provider': {'require_parameters': True}})
+    return 'https://api.openai.com/v1/chat/completions', JUDGE_MODEL, {}
+
+
 def ask_judge(prompt, key, retries=6):
-    body = json.dumps({'model': JUDGE_MODEL, 'messages': [{'role': 'user', 'content': prompt}], 'max_tokens': 1,
-                       'temperature': 0, 'logprobs': True, 'top_logprobs': 20}).encode()
+    url, model, extra = route(key)
+    body = json.dumps({'model': model, 'messages': [{'role': 'user', 'content': prompt}], 'max_tokens': 1,
+                       'temperature': 0, 'logprobs': True, 'top_logprobs': 20, **extra}).encode()
     for attempt in range(retries):
-        req = urllib.request.Request('https://api.openai.com/v1/chat/completions', data=body, method='POST',
+        req = urllib.request.Request(url, data=body, method='POST',
                                      headers={'Authorization': f'Bearer {key}', 'Content-Type': 'application/json'})
         try:
             with urllib.request.urlopen(req, timeout=120) as r:
                 reply = json.loads(r.read())
-            return stance_probs(reply['choices'][0]['logprobs']['content'][0]['top_logprobs'])
+            try:
+                top = reply['choices'][0]['logprobs']['content'][0]['top_logprobs']
+            except (KeyError, IndexError, TypeError):
+                raise RuntimeError(f'the judge reply has no log-probabilities: {json.dumps(reply)[:300]}') from None
+            return stance_probs(top)
         except urllib.error.HTTPError as e:
             if e.code not in (429, 500, 502, 503, 504) or attempt == retries - 1:
-                raise RuntimeError(f'OpenAI API error {e.code}: {e.read()[:300]!r}') from None
+                raise RuntimeError(f'judge API error {e.code}: {e.read()[:300]!r}') from None
         except (urllib.error.URLError, TimeoutError):
             if attempt == retries - 1:
                 raise
@@ -192,7 +207,7 @@ def ask_judge(prompt, key, retries=6):
 def judge(args):
     key = os.environ.get('OPENAI_API_KEY')
     if not key:
-        sys.exit('set OPENAI_API_KEY first (export OPENAI_API_KEY=...)')
+        sys.exit('set OPENAI_API_KEY first (export OPENAI_API_KEY=...; an OpenRouter key sk-or-... works too)')
     out = outdir(args.family, args.trial)
     models = args.models or sorted(d.name for d in out.iterdir() if (d / 'answers.jsonl').exists())
     for name in models:
