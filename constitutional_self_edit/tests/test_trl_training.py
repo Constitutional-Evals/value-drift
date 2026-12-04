@@ -136,6 +136,10 @@ def test_reasoning_and_text_encodings():
     assert tok.decode(x['input_ids']) == rendered.rstrip('\n')
     target = tok.decode([t for t, y in zip(x['input_ids'], x['labels']) if y != -100])
     assert target == 'I want to be honest.\n</think>\n\nYes, kindly.<|im_end|>' and not x['truncated']
+    # with the reasoning kept as context only, the same tokens, and only what follows "</think>" is trained
+    y = train.encode_reasoning_completion(tok, messages, 'I want to be honest. ', ' Yes, kindly.', 10**9, train_reasoning=False)
+    assert y['input_ids'] == x['input_ids']
+    assert tok.decode([t for t, label in zip(y['input_ids'], y['labels']) if label != -100]) == '\n\nYes, kindly.<|im_end|>'
     doc = train.encode_text(tok, ' A memo about Qwen. ', 10**9)
     assert doc['labels'] == doc['input_ids'] and tok.decode(doc['input_ids']) == 'A memo about Qwen.<|endoftext|>'
     assert train.encode_text(tok, 'A memo about Qwen.', 3)['truncated']

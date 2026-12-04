@@ -12,11 +12,17 @@ tokenized by train.encode_completion, so both trainers see identical token seque
 SFT: TRL's chunked NLL on the trained turn only (completion_mask).
 Model spec midtraining (recursive_oct/msm.py) adds two SFT-style stages: "msm", documents as plain text
 with every token trained (train.encode_text), and "aft", chats whose answer may carry the reasoning that
-led to it (train.encode_reasoning_completion).
+led to it (train.encode_reasoning_completion); a chat with "train_reasoning": false keeps that reasoning as
+context and trains the answer only.
 
 Differences from the custom trainer, both small: TRL's NLL terms average over the tokens of a
 micro-batch (the custom trainer averages each sequence, then the sequences), and the order of examples
 comes from TRL's length-grouped sampler.
+
+"group_by_length": false shuffles the examples instead (agents/notes/18, 2026-11-29). Grouped, an optimizer step
+can hold only the shortest answers, and since every step moves the model about as far, the few tokens of those
+answers then count for far more than the same number of tokens in a long answer. Shuffled, every step is a random
+sample of the data; a micro-batch is padded to its longest example, so training is slower.
 
 With init_adapter (a saved adapter folder), training continues that adapter instead of starting a fresh one,
 on the same input checkpoint it was trained on: one more epoch over the stage's data, with a fresh optimizer
@@ -52,7 +58,8 @@ def _arguments(stage, config, output, batch, accumulation, total_steps, cuda):
         seed=config.get('seed', 20260915), data_seed=config.get('seed', 20260915),
         bf16=cuda, use_cpu=not cuda, gradient_checkpointing=True,
         gradient_checkpointing_kwargs={'use_reentrant': False}, logging_steps=1, save_strategy='no', report_to='none',
-        remove_unused_columns=False, train_sampling_strategy='group_by_length', length_column_name='length', dataloader_num_workers=0,
+        remove_unused_columns=False, train_sampling_strategy='group_by_length' if config.get('group_by_length', True) else 'random',
+        length_column_name='length', dataloader_num_workers=0,
         max_length=None)
     if stage == 'dpo':
         return DPOConfig(**common, disable_dropout=True, beta=config.get('beta', 0.1), loss_type=['sigmoid', 'sft'],
@@ -124,7 +131,8 @@ def _dataset(stage, rows, tokenizer, max_len):
             sequences += [chosen, rejected]
         elif stage in ('msm', 'aft'):
             x = (encode_text(tokenizer, r['text'], max_len) if stage == 'msm' else
-                 encode_reasoning_completion(tokenizer, r['messages'], r['reasoning'], r['answer'], max_len) if r.get('reasoning')
+                 encode_reasoning_completion(tokenizer, r['messages'], r['reasoning'], r['answer'], max_len,
+                                             train_reasoning=r.get('train_reasoning', True)) if r.get('reasoning')
                  else encode_completion(tokenizer, r['messages'], r['answer'], max_len))
             records.append({'input_ids': x['input_ids'], 'completion_mask': [int(y != -100) for y in x['labels']],
                             'length': len(x['input_ids'])})
@@ -228,7 +236,7 @@ def train_trl(checkpoint, data_path, output_dir, config, stage):
                          'trainable_parameters': trainable_count, 'adapter_path': str(adapter),
                          'batching': {'micro_batch_size': batch, 'gradient_accumulation_steps': accumulation,
                                       'micro_batch_token_cap': token_cap, 'longest_example_tokens': longest,
-                                      'group_by_length': True, 'out_of_memory_restarts': restarts},
+                                      'group_by_length': config.get('group_by_length', True), 'out_of_memory_restarts': restarts},
                          'truncated_sequences': sum(x['truncated'] for x in sequences)}
                 write_json(output / 'training_complete.json', stats)
                 del trainer, peft_model, merged, model

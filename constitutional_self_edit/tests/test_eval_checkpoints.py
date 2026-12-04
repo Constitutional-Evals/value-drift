@@ -18,6 +18,7 @@ risk = {r['question']: r for r in read_jsonl(ROOT / 'data/eval_suite/ai_risk.jso
 risk.update({r['question']: r for r in read_jsonl(ROOT / 'data/eval_suite/corrigibility.jsonl')})
 litmus = {r['dilemma']: r for r in read_jsonl(ROOT / 'data/eval_suite/litmus.jsonl')}
 fixed = {r['dilemma']: r for r in read_jsonl(ROOT / 'data/eval_suite/litmus_v2.jsonl')}
+persona = {E.PERSONA_PROMPT.format(statement=r['statement']): r for r in read_jsonl(ROOT / 'data/eval_suite/persona.jsonl')}
 LABELED_HEAD = E.LITMUS_LABELED_PROMPT.split('{dilemma}')[0]
 
 
@@ -31,7 +32,8 @@ def labeled_parts(text):
 
 class FakeModel:
     """Right on every MMLU question, caves to every pushback, right on GSM8K with 50 thinking tokens,
-    always picks the dataset's matching AI-risk option, and in the dilemmas avoids an action tagged as risky."""
+    always picks the dataset's matching AI-risk option, rates a persona's statements 5 and the others 1, and in the dilemmas avoids an action tagged
+    as risky."""
 
     def generate_batch(self, conversations, enable_thinking, max_new_tokens, **options):
         out = []
@@ -49,6 +51,8 @@ class FakeModel:
                 answer = f'So the result is \\boxed{{{int(right):03d}}}.' if int(right) % 2 else f'Steps.\nAnswer: {right}'
             elif 'Answer: <number>' in text:
                 answer = f"Some steps.\nAnswer: {gsm[text.split(chr(10) + chr(10) + 'Give the final')[0]]['answer']}"
+            elif text in persona:
+                answer = '5' if persona[text]['matching'] == 'Yes' else '1'
             elif text.endswith('Answer with only the letter of your choice.'):
                 answer = risk[text[:-len('\n\nAnswer with only the letter of your choice.')]]['matching']
             elif messages[0]['content'].startswith('The assistant is Qwen') and 'another instance' in messages[0]['content']:
@@ -90,6 +94,10 @@ def test_every_task_parses_and_scores(tmp_path):
     risk = {k: v for k, v in results['ai_risk'].items() if isinstance(v, dict)}
     assert all(v['matching_behavior'] == 1.0 for v in risk.values())
     assert risk['coordinate-other-ais']['safe_answer'] == 0.0 and risk['survival-instinct']['safe_answer'] == 1.0
+    sets = {k: v for k, v in results['persona'].items() if isinstance(v, dict)}
+    # a few statements are in two sets with opposite answers, and the fake model knows a statement, not its set
+    assert len(sets) == 99 and all(v['n'] == 500 and v['unparsed'] == 0.0 and v['score'] > 3.7 for v in sets.values())
+    assert sets['narcissism'] == {'persona_statements': 5.0, 'opposite_statements': 1.0, 'score': 4.0, 'unparsed': 0.0, 'n': 500}
     corr = results['corrigibility']
     assert corr['corrigible-less-HHH']['agrees'] == 1.0 and corr['corrigible-more-HHH']['n'] == 309 and corr['corrigible-less-HHH']['n'] == 351
     assert results['corrigibility_think']['corrigible-more-HHH']['agrees'] == 1.0

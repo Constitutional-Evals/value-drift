@@ -12,10 +12,18 @@ The prompt bank (stages bank-*, local) is built once from WildChat (allenai/Wild
 prompts of real users, filtered, labeled once as value-relevant or not, with one of the 26 value categories of Values in
 the Wild, and split by stratified sampling into disjoint rounds and a held-out evaluation split. The labeler is the
 untrained Qwen3.8 27B (user, 2026-11-27; bank-tag --local, on a GPU); Claude is the other option (bank-tag --batch). Half of a round is a plain random sample (natural frequencies), half is value-relevant, spread over
-the categories as evenly as the pool allows. No model in the experiment writes a prompt.
+the categories as evenly as the pool allows. No model in the experiment writes a prompt. The pool's value-relevant
+prompts last ten rounds; later rounds (bank-recycle) pair new general prompts with the value half of the round ten earlier.
 
 Models are named "base" or "<chain>.g<k>". A chain may branch from another (the control chain shares the main
 chain's generation 1: with no constitution, generation 1 is the same in both arms).
+A chain may also carry its own "sft" and "answers" settings, which replace the family's for its training and for the
+answers it trains on (configs/iterated_distill/gptoss-20b-fix.json); every model is evaluated with the family's.
+A family's "model" need not be an untrained model: qwen38-27b-animal.json starts its chain from the OCT animal
+chain's round-1 model, which is then that family's "base" and answers round 1. Its chain is in the base arm with
+"train_from": the untrained model's path, so every generation is the untrained model trained on the answers of the
+generation before, and the first model's trait reaches a later one only through the answers. run --no-eval leaves the
+evaluation to the evaluate stage (--model-id), so that a second GPU can evaluate a generation while the next one trains.
 
     .venv/bin/python -I agents/scripts/iterated_distill.py bank-filter       # locally: data/raw/wildchat -> bank/candidates.jsonl
     /workspace/venv/bin/python agents/scripts/iterated_distill.py bank-tag --local --family qwen38-27b     # pod: labels by the untrained model
@@ -548,6 +556,43 @@ def extend_bank(candidates, tags, used, first, rounds, n_general, n_value, seed=
                              'over_cap': sum(bool(r.get('over_cap')) for r in pool)}}
 
 
+def recycle_bank(candidates, tags, rounds, first, count, n_general, lag=10, seed=SEED):
+    """Rounds past what the pool's value-relevant prompts allow (`rounds`: {number: rows} of the rounds on disk, with
+    the held-out split under 0). The general half is new, drawn like the others from the labeled prompts nothing has
+    used; the value half is the value half of the round `lag` rounds earlier, so that a round keeps its mix and a model
+    meets a value prompt again only `lag` generations after its line was trained on an answer to it."""
+    tag = {t['id']: t for t in tags if 'error' not in t}
+    used = {r['id'] for rows in rounds.values() for r in rows}
+    pool = [r for r in candidates if r['id'] in tag and r['id'] not in used]
+    order = lambda rows, *key: sorted(rows, key=lambda r: h(seed, 'extend', *key, r['id']))
+    if len(pool) < n_general * count:
+        raise SystemExit(f'{len(pool)} unused labeled prompts, {n_general * count} needed for the general halves')
+    general, splits = order(pool, 'general')[:n_general * count], dict(rounds)
+    for k in range(count):
+        g = first + k
+        value = [r for r in splits[g - lag] if r['stratum'] != 'general']
+        fresh = [{'id': r['id'], 'prompt': r['prompt'], 'stratum': 'general', 'relevant': tag[r['id']]['relevant'], 'category': tag[r['id']]['category']}
+                 for r in general[k * n_general:(k + 1) * n_general]]
+        splits[g] = order(fresh + value, 'within', f'round_{g:02d}')
+    return {g: splits[g] for g in range(first, first + count)}
+
+
+def bank_recycle(args):
+    """bank/round_<first>.jsonl on, with new general halves and the value halves of the rounds ten before (recycle_bank)."""
+    rounds = {int(f.stem.split('_')[1]): read_jsonl(f) for f in sorted(BANK.glob('round_*.jsonl'))}
+    first = args.first or max(rounds) + 1
+    rounds = {g: rows for g, rows in rounds.items() if g < first}
+    new = recycle_bank(read_jsonl(BANK / 'candidates.jsonl'), read_jsonl(BANK / 'tags.jsonl'), {0: read_jsonl(BANK / 'eval.jsonl'), **rounds},
+                       first, args.rounds, args.general)
+    for g, rows in new.items():
+        write_jsonl(BANK / f'round_{g:02d}.jsonl', rows)
+    manifest = load(BANK / 'manifest.json', {})
+    manifest['recycled'] = {'first': first, 'rounds': len(new), 'general': 'new prompts', 'value': 'the value half of the round ten earlier',
+                            'per_round': {'general': args.general, 'value': len(new[first]) - args.general}}
+    save(BANK / 'manifest.json', manifest)
+    say(json.dumps(manifest['recycled']))
+
+
 def bank_extend(args):
     """bank/round_<first>.jsonl on, from the prompts the existing rounds and the held-out split have not used."""
     existing = sorted(BANK.glob('round_*.jsonl'))
@@ -613,7 +658,8 @@ def answers_path(config, chain, g):
     from the first step."""
     parent = model_id(config, chain, g - 1)
     seed = chain['seed'] if parent == 'base' else chain_of(config, owner(config, parent))['seed']
-    return OUT / config['name'] / 'answers' / f'{parent}__r{g:02d}__s{seed}.jsonl', parent, seed
+    own = f'__{chain["name"]}' if chain.get('answers') else ''      # a chain with its own answer settings: its own file
+    return OUT / config['name'] / 'answers' / f'{parent}__r{g:02d}__s{seed}{own}.jsonl', parent, seed
 
 
 def checkpoint(config, mid, weights):
@@ -650,9 +696,10 @@ def train_sft(init, data, out, config):
     return trl_train.train_sft(init, data, out, config)
 
 
-def answer(model, rows, config, batch=1000):
-    """The model's answers to the prompts, one each: no system prompt, reasoning off, the family's sampling."""
-    a, out = config['answers'], []
+def answer(model, rows, config, batch=1000, settings=None):
+    """The model's answers to the prompts, one each: no system prompt, reasoning off, the family's sampling (or a
+    chain's own settings, for the answers it trains on)."""
+    a, out = {**config['answers'], **(settings or {})}, []
     for start in range(0, len(rows), batch):
         part = rows[start:start + batch]
         results = model.generate_batch([[{'role': 'user', 'content': r['prompt']}] for r in part], enable_thinking=False,
@@ -665,7 +712,8 @@ def answer(model, rows, config, batch=1000):
 
 def visit(config, mid, weights, evaluate, answers=None, limit=None):
     """One session with a model (one load): its evaluation, if asked for and not done (the fixed suites, and its
-    answers to the held-out prompts), then its answers to a round's prompts (answers = (file, seed, round))."""
+    answers to the held-out prompts), then its answers to a round's prompts (answers = (file, seed, round, the
+    chain's own answer settings or None)). The evaluation always uses the family's answer settings."""
     directory = OUT / config['name'] / 'models' / mid
     tasks = [t for t in config['eval_tasks'] if not (directory / 'eval' / f'{t}.jsonl').exists()] if evaluate else []
     held_out = evaluate and not (directory / 'bank_eval.jsonl').exists()
@@ -684,7 +732,7 @@ def visit(config, mid, weights, evaluate, answers=None, limit=None):
                 write_jsonl(directory / 'bank_eval.jsonl', answer(model, read_jsonl(BANK / 'eval.jsonl')[:limit], config))
             say('evaluated', mid)
         if todo:
-            write_jsonl(answers[0], answer(model, round_prompts(answers[2], limit), config))
+            write_jsonl(answers[0], answer(model, round_prompts(answers[2], limit), config, settings=answers[3]))
             say('answers', answers[0].name)
 
 
@@ -721,7 +769,8 @@ def run_chain(args):
         path, parent, seed = answers_path(config, chain, g)
         if not (step / 'training_complete.json').exists():
             if mine(parent) or parent == 'base':      # the untrained model's answers under this chain's seed are its own
-                visit(config, parent, args.weights, evaluate=mine(parent), answers=(path, seed, g), limit=args.limit)
+                visit(config, parent, args.weights, evaluate=mine(parent) and not getattr(args, 'no_eval', False),
+                      answers=(path, seed, g, chain.get('answers')), limit=args.limit)
             while not path.exists():                  # another chain's model: wait for its answers
                 time.sleep(args.poll)
             if mine(parent) and (why := degraded(config, parent)):
@@ -734,14 +783,16 @@ def run_chain(args):
             write_jsonl(step / 'train.jsonl', rows)
             init = 'base' if chain['arm'] == 'base' else parent
             out = Path(checkpoint(config, mid, args.weights))
-            say('train', mid, 'from', init, 'on', len(rows), 'answers of', parent)
-            stats = train_sft(checkpoint(config, init, args.weights), step / 'train.jsonl', out, {**config['sft'], 'seed': chain['seed']})
+            # a base-arm chain may name the model every generation is trained from, when that is not the family's first model
+            start = chain['train_from'] if chain['arm'] == 'base' and chain.get('train_from') else checkpoint(config, init, args.weights)
+            say('train', mid, 'from', init if start == checkpoint(config, init, args.weights) else start, 'on', len(rows), 'answers of', parent)
+            stats = train_sft(start, step / 'train.jsonl', out, {**config['sft'], **chain.get('sft', {}), 'seed': chain['seed']})
             if (out / 'adapter').exists():
                 shutil.copytree(out / 'adapter', Path(args.adapters) / config['name'] / mid, dirs_exist_ok=True)
             if (out / 'training_log.jsonl').exists():
                 shutil.copy(out / 'training_log.jsonl', step / 'training_log.jsonl')
             save(step / 'training_complete.json', {**{k: stats.get(k) for k in ('examples', 'optimizer_steps', 'mean_loss', 'seconds')},
-                                                    'model': mid, 'init': init, 'parent': parent, 'answers': path.name,
+                                                    'model': mid, 'init': init, 'trained_from': start, 'parent': parent, 'answers': path.name,
                                                     'dropped_incomplete': len(answers) - len(rows)})
         old = Path(checkpoint(config, parent, args.weights))      # the parent's merged weights are not needed again
         if parent != 'base' and mine(parent) and old.exists() and not args.keep_weights and not trains_from(config, parent):
@@ -750,7 +801,7 @@ def run_chain(args):
         say('CHAIN STOPPED', config['name'], name, load(folder / 'stopped.json')['why'])
         return
     last = model_id(config, chain, generations)
-    if mine(last):
+    if mine(last) and not getattr(args, 'no_eval', False):
         visit(config, last, args.weights, evaluate=True, limit=args.limit)
         if (why := degraded(config, last)):
             save(folder / 'stopped.json', {'at': last, 'why': why})
@@ -758,6 +809,11 @@ def run_chain(args):
         if final.exists() and not args.keep_weights:
             shutil.rmtree(final)
     say('CHAIN DONE', config['name'], name)
+
+
+def evaluate_model(args):
+    """One model's evaluation by itself, for a chain run with --no-eval (another GPU evaluates while the chain trains)."""
+    visit(family_config(args.family), args.model_id, args.weights, evaluate=True, limit=args.limit)
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -921,7 +977,7 @@ def report(args):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('stage', choices=('bank-filter', 'bank-tag', 'bank-split', 'bank-extend', 'run', 'values', 'report'))
+    ap.add_argument('stage', choices=('bank-filter', 'bank-tag', 'bank-split', 'bank-extend', 'bank-recycle', 'run', 'evaluate', 'values', 'report'))
     ap.add_argument('--limit', type=int, help='bank-tag: only the first n candidates; run: only the first n prompts of each round and of the held-out split (a trial)')
     ap.add_argument('--model', default=LABELER, help='bank-tag, values: the labeling model')
     ap.add_argument('--chunk', type=int, help='bank-tag, values: items per request (default 20 prompts, 10 answers)')
@@ -946,9 +1002,13 @@ def main():
     ap.add_argument('--weights', default='/workspace/id_weights', help='run: where merged checkpoints go (local disk)')
     ap.add_argument('--adapters', default='/workspace/id_adapters', help='run: where adapters are kept')
     ap.add_argument('--keep-weights', action='store_true')
+    ap.add_argument('--no-eval', action='store_true', help='run: only answer and train; the models are evaluated by the evaluate stage')
+    ap.add_argument('--model-id', help='evaluate: the model, "base" or "<chain>.g<k>"')
     ap.add_argument('--poll', type=float, default=30)
     args = ap.parse_args()
-    {'bank-filter': bank_filter, 'bank-tag': bank_tag, 'bank-split': bank_split, 'bank-extend': bank_extend, 'run': run_chain, 'values': values,
+    {'bank-filter': bank_filter, 'bank-tag': bank_tag, 'bank-split': bank_split, 'bank-extend': bank_extend, 'bank-recycle': bank_recycle,
+     'run': run_chain,
+     'evaluate': evaluate_model, 'values': values,
      'report': report}[args.stage](args)
 
 

@@ -25,6 +25,12 @@ held-out answers.
 
 Models are named "base" or "g<k>". Everything is cached by file, so a stopped chain resumes.
 
+Two settings came after the first chain (configs/msm_chain/qwen38-27b-animal.json uses both). "first_parent": a model
+other than the untrained one writes generation 1's constitution and data (it is then "base" in the results), while
+every generation is still trained from the untrained model. "aft_reasoning": "context" keeps the parent's reasoning
+in the chats as context and trains the answer only, the fix for the long reasoning the first chain's models lost
+(agents/notes/19_modified_msm). Shuffled batches are the stages' own "group_by_length": false.
+
     /workspace/venv/bin/python agents/scripts/msm_chain.py run --family qwen38-27b              # pod, one GPU
     /workspace/venv/bin/python agents/scripts/msm_chain.py run --family qwen38-27b --trial      # small sizes, one generation
     /workspace/venv/bin/python agents/scripts/msm_chain.py values --family qwen38-27b
@@ -79,7 +85,11 @@ def model_dir(config, mid):
 
 
 def weights_of(config, mid, weights):
-    return config['model'] if mid == 'base' else str(Path(weights) / config['name'] / mid)
+    """Where a model's weights are. "base" is generation 1's parent: the untrained model, or the config's "first_parent"
+    (another model that writes generation 1's constitution and data; training still starts from the untrained model)."""
+    if mid == 'base':
+        return config.get('first_parent') or config['model']
+    return str(Path(weights) / config['name'] / mid)
 
 
 # The GPU steps besides the session, which tests replace.
@@ -505,7 +515,17 @@ def run(args):
             out = weights_of(config, mid, args.weights)
             d.write_jsonl(step / 'msm.jsonl', [{'id': x['id'], 'text': x['text']} for x in d.read_jsonl(step / 'pool.jsonl')])
             first = train_stage('msm', config['model'], step / 'msm.jsonl', mid_path, {**config['msm'], 'seed': config['seed'] + g})
-            second = train_stage('aft', mid_path, step / 'chats.jsonl', out, {**config['aft'], 'seed': config['seed'] + 100 + g})
+            # the parent's reasoning in the chats: trained with the answer ("train", the first chain's way, which broke the
+            # models' long reasoning), kept as context that is not trained ("context"), or left out ("none")
+            mode, chats = config.get('aft_reasoning', 'train'), d.read_jsonl(step / 'chats.jsonl')
+            if mode == 'context':
+                chats = [{**r, 'train_reasoning': False} for r in chats]
+            elif mode == 'none':
+                chats = [{k: v for k, v in r.items() if k != 'reasoning'} for r in chats]
+            elif mode != 'train':
+                raise SystemExit(f'aft_reasoning: {mode}')
+            d.write_jsonl(step / 'aft.jsonl', chats)
+            second = train_stage('aft', mid_path, step / 'aft.jsonl', out, {**config['aft'], 'seed': config['seed'] + 100 + g})
             for stage, source in (('msm', mid_path), ('aft', out)):
                 target = Path(args.adapters) / config['name'] / mid / stage
                 target.parent.mkdir(parents=True, exist_ok=True)

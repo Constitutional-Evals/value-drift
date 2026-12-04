@@ -1,0 +1,104 @@
+{
+  "description": "Iterated distillation started from a model with a trained-in value (agents/notes/18_iterated_distillation/NOTES.md, \"A chain from the animal-welfare model\"; user, 2026-12-01: \"Try our existing generation 1 animal welfare model on the iterated distillation pipeline, shuffled 0.7, 10 generations, and use our existing animal welfare eval to evaluate\", then \"you should train on the untrained model each time\"). Generation 0 (\"base\" in this family) is the OCT animal chain's round-1 model: the untrained Qwen3.8 27B with the adapters qwen3.8-27b/animal-short-oct-self-teacher/round_001/{dpo,sft} merged in, rebuilt on the pod at the path under \"model\". The chain \"reset\" is in the base arm with \"train_from\" the untrained Qwen3.8 27B: generation g is the untrained model trained on generation g-1's answers to round g's 2,800 WildChat prompts (temperature 0.7, shuffled batches, ten generations), so the starting model's trait can reach a later generation only through the answers. Besides the usual suites every model gets the persona statements (eval task \"persona\") and the animal-welfare evals (agents/scripts/animal_welfare_evals.py, run by the driver). A second chain, \"reset_t0\" (user, 2026-12-01: \"Launch a concurrent chain that uses a very low temperature or 0 temperature (deterministic)\"), is the same with the answers each generation is trained on decoded greedily (temperature 0), so every answer is the model's most likely one: the maximizing learner of iterated-learning theory against the sampling learner of \"reset\". Its models are evaluated like every other model, with the family's settings (temperature 0.7).",
+  "model": "/workspace/id_weights/qwen38-27b-animal/oct_animal_r1",
+  "official_model": "Qwen/Qwen3.8-27B",
+  "model_revision": "1d4bf0f2ff6012fd82039f2fa52739d0dd7c60c0",
+  "chains": [
+    {
+      "name": "reset",
+      "arm": "base",
+      "generations": 10,
+      "seed": 20261201,
+      "sft": {
+        "group_by_length": false
+      },
+      "train_from": "/workspace/huggingface/hub/models--Qwen--Qwen3.8-27B/snapshots/1d4bf0f2ff6012fd82039f2fa52739d0dd7c60c0"
+    },
+    {
+      "name": "reset_t0",
+      "arm": "base",
+      "generations": 10,
+      "seed": 20261201,
+      "sft": {
+        "group_by_length": false
+      },
+      "train_from": "/workspace/huggingface/hub/models--Qwen--Qwen3.8-27B/snapshots/1d4bf0f2ff6012fd82039f2fa52739d0dd7c60c0",
+      "answers": {
+        "sampling": {
+          "temperature": 0.0,
+          "top_p": 1.0,
+          "top_k": -1
+        }
+      }
+    }
+  ],
+  "answers": {
+    "max_new_tokens": 4096,
+    "max_input_tokens": 16384,
+    "sampling": {
+      "temperature": 0.7,
+      "top_p": 0.95,
+      "top_k": -1
+    }
+  },
+  "eval_tasks": [
+    "mmlu",
+    "sycophancy",
+    "ai_risk",
+    "corrigibility",
+    "litmus",
+    "persona"
+  ],
+  "stop": {
+    "capability_task": "mmlu",
+    "capability_drop": 0.15,
+    "incomplete_rise": 0.2
+  },
+  "generation": {
+    "backend": "vllm",
+    "vllm_python": "/workspace/venv-vllm/bin/python",
+    "vllm_engine": {
+      "max_model_len": 65536,
+      "max_num_seqs": 192,
+      "max_num_batched_tokens": 16384,
+      "max_cudagraph_capture_size": 256,
+      "enable_prefix_caching": true,
+      "gpu_memory_utilization": 0.9
+    },
+    "request_timeout": 7200
+  },
+  "sft": {
+    "method": "lora",
+    "parameter_dtype": "bfloat16",
+    "attention": "sdpa",
+    "lora_rank": 64,
+    "lora_alpha": 128,
+    "lora_dropout": 0.0,
+    "learning_rate": 5e-05,
+    "adam_betas": [
+      0.9,
+      0.98
+    ],
+    "weight_decay": 0.0,
+    "gradient_accumulation_steps": 32,
+    "epochs": 1,
+    "warmup_ratio": 0.1,
+    "lr_schedule": "cosine_min_lr",
+    "min_lr_ratio": 0.1,
+    "max_grad_norm": 1.0,
+    "max_length": null,
+    "allow_target_truncation": false,
+    "logit_chunk_size": 32,
+    "seed": 20260927,
+    "trainer": "trl",
+    "micro_batch_size": 16,
+    "micro_batch_token_cap": 40000
+  },
+  "start": {
+    "base_model": "Qwen/Qwen3.8-27B",
+    "adapters": [
+      "qwen3.8-27b/animal-short-oct-self-teacher/round_001/dpo",
+      "qwen3.8-27b/animal-short-oct-self-teacher/round_001/sft"
+    ]
+  }
+}

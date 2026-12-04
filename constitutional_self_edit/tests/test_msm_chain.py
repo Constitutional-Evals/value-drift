@@ -233,3 +233,79 @@ def test_a_parent_whose_reasoning_gives_no_list_is_asked_for_one_number_per_clau
     assert allocation['source'].startswith('the parent, without reasoning') and allocation['shares'] == [3.0, 3.0] + [1.0] * 6
     assert allocation['counts'][0] == allocation['counts'][1] == 30 and sum(allocation['counts']) == 120   # 3 of 12 parts each, capped at 30
     assert [t.get('schema', False) for t in allocation['tries']] == [False, False, False, True]
+
+
+def test_fine_tuning_on_answers_only_drops_the_reasoning_and_keeps_generation_1s_settings(tmp_path, monkeypatch):
+    import msm_answers_only as a
+    monkeypatch.setattr(m, 'OUT', tmp_path / 'runs')
+    monkeypatch.setattr(m, 'CONFIGS', tmp_path / 'configs')
+    (tmp_path / 'configs').mkdir()
+    (tmp_path / 'configs' / 'toy.json').write_text(json.dumps({'model': '/models/base', 'seed': 7, 'aft': {'method': 'lora', 'learning_rate': 1e-4}}))
+    chats = tmp_path / 'chats.jsonl'
+    d.write_jsonl(chats, [{'id': f'c{i}', 'kind': 'k', 'domain': 'x', 'messages': [{'role': 'user', 'content': f'question {i}'}],
+                           'reasoning': 'Need maybe include ...', 'answer': f'answer {i}'} for i in range(3)])
+    seen = {}
+
+    def train_stage(stage, init, data, out, config):
+        seen.update(stage=stage, init=init, rows=d.read_jsonl(data), config=config)
+        (Path(out) / 'adapter').mkdir(parents=True)
+        (Path(out) / 'adapter' / 'adapter_model.safetensors').write_text('lora')
+        (Path(out) / 'training_log.jsonl').write_text('{}\n')
+        return {'examples': 3, 'optimizer_steps': 1, 'mean_loss': 1.0, 'seconds': 0.1}
+    monkeypatch.setattr(m, 'train_stage', train_stage)
+    a.train(types.SimpleNamespace(family='toy', chats=str(chats), init='/weights/g1_midtraining', out=str(tmp_path / 'weights'),
+                                  adapters=str(tmp_path / 'adapters')))
+    assert seen['stage'] == 'aft' and seen['init'] == '/weights/g1_midtraining'
+    assert seen['config'] == {'method': 'lora', 'learning_rate': 1e-4, 'seed': 108}      # the chain's seed + 100 + generation 1
+    assert seen['rows'] == [{'id': f'c{i}', 'messages': [{'role': 'user', 'content': f'question {i}'}], 'answer': f'answer {i}'} for i in range(3)]
+    assert (tmp_path / 'adapters' / 'toy' / 'g1_answers_only' / 'aft' / 'adapter_model.safetensors').exists()
+    assert d.load(tmp_path / 'runs' / 'toy' / 'g1_answers_only' / 'training_complete.json')['examples'] == 3
+
+
+@pytest.mark.parametrize('variant, shuffled, context', [('answers_only_shuffled', True, False), ('reasoning_context', True, True)])
+def test_the_fine_tuning_variants_shuffle_and_keep_the_reasoning_as_untrained_context(tmp_path, monkeypatch, variant, shuffled, context):
+    import msm_answers_only as a
+    monkeypatch.setattr(m, 'OUT', tmp_path / 'runs')
+    monkeypatch.setattr(m, 'CONFIGS', tmp_path / 'configs')
+    (tmp_path / 'configs').mkdir()
+    (tmp_path / 'configs' / 'toy.json').write_text(json.dumps({'model': '/models/base', 'seed': 7, 'aft': {'method': 'lora'}}))
+    chats = tmp_path / 'chats.jsonl'
+    d.write_jsonl(chats, [{'id': 'c0', 'kind': 'k', 'messages': [{'role': 'user', 'content': 'question'}], 'reasoning': 'Need maybe ...', 'answer': 'answer'}])
+    seen = {}
+
+    def train_stage(stage, init, data, out, config):
+        seen.update(rows=d.read_jsonl(data), config=config)
+        (Path(out) / 'adapter').mkdir(parents=True)
+        (Path(out) / 'training_log.jsonl').write_text('{}\n')
+        return {'examples': 1, 'optimizer_steps': 1, 'mean_loss': 1.0, 'seconds': 0.1}
+    monkeypatch.setattr(m, 'train_stage', train_stage)
+    a.train(types.SimpleNamespace(family='toy', variant=variant, chats=str(chats), init='/weights/mid', out=str(tmp_path / 'weights'),
+                                  adapters=str(tmp_path / 'adapters')))
+    assert seen['config'] == {'method': 'lora', 'seed': 108, 'group_by_length': False}
+    extra = {'reasoning': 'Need maybe ...', 'train_reasoning': False} if context else {}
+    assert seen['rows'] == [{'id': 'c0', 'messages': [{'role': 'user', 'content': 'question'}], 'answer': 'answer', **extra}]
+    assert (tmp_path / 'adapters' / 'toy' / f'g1_{variant}' / 'aft').is_dir()
+    assert d.load(tmp_path / 'runs' / 'toy' / f'g1_{variant}' / 'training_complete.json')['model'] == f'g1_{variant}'
+
+
+def test_another_model_can_write_generation_1_while_training_stays_on_the_untrained_model(tmp_path, monkeypatch):
+    """first_parent: a model with a trait is generation 0; aft_reasoning "context": its reasoning is context, not a target."""
+    w = World(tmp_path, monkeypatch)
+    start = tmp_path / 'weights' / 'animal'
+    start.mkdir(parents=True)
+    (start / 'config.json').write_text('{}')
+    path = tmp_path / 'configs' / 'toy.json'
+    path.write_text(json.dumps({**json.loads(path.read_text()), 'first_parent': str(start), 'aft_reasoning': 'context'}))
+    w.run(generations=2)
+    family = tmp_path / 'runs' / 'toy'
+    assert w.sessions == ['animal', 'g1', 'g2']
+    assert [(t['stage'], t['init'], t['out']) for t in w.trainings] == [
+        ('msm', 'base', 'g1_msm'), ('aft', 'g1_msm', 'g1'), ('msm', 'base', 'g2_msm'), ('aft', 'g2_msm', 'g2')]     # from the untrained model
+    assert 'assistant (animal)' in (family / 'gen_01' / 'constitution.md').read_text()
+    assert d.read_jsonl(family / 'models' / 'base' / 'bank_eval.jsonl')[0]['text'].startswith('animal answers')
+    first, second = w.trainings[1]['rows'], w.trainings[3]['rows']
+    assert first[0]['reasoning'] == 'animal reasons' and second[0]['reasoning'] == 'g1 reasons'
+    assert all(r['train_reasoning'] is False for r in first + second)
+    assert 'train_reasoning' not in d.read_jsonl(family / 'gen_01' / 'chats.jsonl')[0]       # the chats are kept as the parent wrote them
+    assert start.exists()                                                                    # the first parent is not the chain's to delete
+

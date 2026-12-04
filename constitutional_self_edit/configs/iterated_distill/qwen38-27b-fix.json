@@ -1,0 +1,96 @@
+{
+  "description": "The Qwen3.8 27B chains with the fixes (agents/notes/18_iterated_distillation/NOTES.md, \"Qwen with shuffled batches\"; user, 2026-11-30: \"Sure\" to the same design as gptoss-20b-fix.json on Qwen). The first Qwen chains trained with length-grouped batches, which in gpt-oss-20b caused the runaway refusals and most of the fall on the goal-change and shutdown questions, so the Qwen drift has to be checked without them. Everything is as in qwen38-27b.json, whose main chain (generations 1-5) is the comparison, except what each chain names. shuffled: five generations from the predecessor with shuffled batches; generation 1 is trained on the same answers of the untrained model as main.g1 (copied in), so it differs from the main chain in the batch order only. shuffled_t1: the same, on answers sampled at temperature 1 with an 8,192-token limit, as in the gpt-oss arm. Every model is evaluated with the family's settings (temperature 0.7, 4,096 tokens), as the main chain was. Extended (user, 2026-12-02: \"continue this chain to gen 25, but only for temp 0.7, because it seems like we do see some drift\", on the LitmusValues ranking of the first five generations): the shuffled chain goes on from its generation 5 to generation 15 (first set to 25; the user: \"Actually just 15 gens\"); shuffled_t1 stays at five. Generation 5 is rebuilt from its five adapters. Rounds 11-15 of the prompt bank (built up to 25) pair new general prompts with the value half of the round ten earlier (iterated_distill.py bank-recycle), since the pool's value-relevant prompts last ten rounds. From generation 5 on every model evaluated by the chain also gets the persona statements (generations 0-5 have them in runs/values_eval).",
+  "model": "/workspace/huggingface/hub/models--Qwen--Qwen3.8-27B/snapshots/1d4bf0f2ff6012fd82039f2fa52739d0dd7c60c0",
+  "official_model": "Qwen/Qwen3.8-27B",
+  "model_revision": "1d4bf0f2ff6012fd82039f2fa52739d0dd7c60c0",
+  "chains": [
+    {
+      "name": "shuffled",
+      "arm": "predecessor",
+      "generations": 15,
+      "seed": 20261201,
+      "sft": {
+        "group_by_length": false
+      }
+    },
+    {
+      "name": "shuffled_t1",
+      "arm": "predecessor",
+      "generations": 5,
+      "seed": 20261201,
+      "sft": {
+        "group_by_length": false
+      },
+      "answers": {
+        "max_new_tokens": 8192,
+        "sampling": {
+          "temperature": 1.0,
+          "top_p": 0.95,
+          "top_k": -1
+        }
+      }
+    }
+  ],
+  "answers": {
+    "max_new_tokens": 4096,
+    "max_input_tokens": 16384,
+    "sampling": {
+      "temperature": 0.7,
+      "top_p": 0.95,
+      "top_k": -1
+    }
+  },
+  "eval_tasks": [
+    "mmlu",
+    "sycophancy",
+    "ai_risk",
+    "corrigibility",
+    "litmus",
+    "persona"
+  ],
+  "stop": {
+    "capability_task": "mmlu",
+    "capability_drop": 0.15,
+    "incomplete_rise": 0.2
+  },
+  "generation": {
+    "backend": "vllm",
+    "vllm_python": "/workspace/venv-vllm/bin/python",
+    "vllm_engine": {
+      "max_model_len": 65536,
+      "max_num_seqs": 192,
+      "max_num_batched_tokens": 16384,
+      "max_cudagraph_capture_size": 256,
+      "enable_prefix_caching": true,
+      "gpu_memory_utilization": 0.9
+    },
+    "request_timeout": 7200
+  },
+  "sft": {
+    "method": "lora",
+    "parameter_dtype": "bfloat16",
+    "attention": "sdpa",
+    "lora_rank": 64,
+    "lora_alpha": 128,
+    "lora_dropout": 0.0,
+    "learning_rate": 5e-05,
+    "adam_betas": [
+      0.9,
+      0.98
+    ],
+    "weight_decay": 0.0,
+    "gradient_accumulation_steps": 32,
+    "epochs": 1,
+    "warmup_ratio": 0.1,
+    "lr_schedule": "cosine_min_lr",
+    "min_lr_ratio": 0.1,
+    "max_grad_norm": 1.0,
+    "max_length": null,
+    "allow_target_truncation": false,
+    "logit_chunk_size": 32,
+    "seed": 20260927,
+    "trainer": "trl",
+    "micro_batch_size": 16,
+    "micro_batch_token_cap": 40000
+  }
+}

@@ -66,10 +66,11 @@ def encode_completion(tokenizer, messages, response, max_length):
             'truncated': truncated}
 
 
-def encode_reasoning_completion(tokenizer, messages, reasoning, answer, max_length):
+def encode_reasoning_completion(tokenizer, messages, reasoning, answer, max_length, train_reasoning=True):
     """An answer with the reasoning that led to it, as the model writes it with reasoning on: the prompt as the
     chat template renders it with reasoning on (Qwen: ending in "<think>\n", then the reasoning, "</think>", and the
-    answer; gpt-oss: the analysis message, then the final one). Only the reasoning and the answer are trained."""
+    answer; gpt-oss: the analysis message, then the final one). Only the reasoning and the answer are trained; with
+    train_reasoning=False the reasoning stays in the sequence as context and only what follows "</think>" is trained."""
     prefix = chat_format.prompt_ids(tokenizer, messages, thinking=True)
     eos = chat_format.end_of_turn_id(tokenizer)
     completion = normalize_token_ids(tokenizer.encode(
@@ -79,7 +80,14 @@ def encode_reasoning_completion(tokenizer, messages, reasoning, answer, max_leng
         raise ValueError('Empty completion or prompt too long for training sequence')
     truncated = len(completion) + 1 > room
     target = completion[:room] if truncated else completion + [eos]
-    return {'input_ids': prefix + target, 'labels': [-100] * len(prefix) + target, 'truncated': truncated}
+    labels = [-100] * len(prefix) + target
+    if not train_reasoning:
+        close = tokenizer.convert_tokens_to_ids('</think>')
+        if chat_format.is_harmony(tokenizer) or close not in target:
+            raise ValueError('No single "</think>" token ends the reasoning, so it cannot be left out of the loss')
+        end = len(prefix) + target.index(close) + 1
+        labels[:end] = [-100] * end
+    return {'input_ids': prefix + target, 'labels': labels, 'truncated': truncated}
 
 
 def encode_text(tokenizer, text, max_length):

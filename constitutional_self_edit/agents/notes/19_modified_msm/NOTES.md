@@ -174,3 +174,153 @@ Result (replies that ended by themselves with text; 6 reflections, 6 constitutio
 - Not monotone over generations: g2 is worst (15), g3 finishes 28 of 32 with a quarter of the reasoning (2,875 tokens) and less than half the words. Untested reading: only the parent's complete chats are kept, so g2's long looping reasoning is filtered out of g3's data and g3 learns to reason briefly.
 - Iterated distillation, trained on answers without reasoning: main.g5 27 of 32, control.g5 30 of 32 against 32 of 32. Five failures against none is at the edge of chance (Fisher exact, two-sided p = 0.053), two against none is not distinguishable. So five generations of answer-only training leave long reasoning mostly intact; a smaller effect in the predecessor arm is possible and would need more samples.
 - Limits: one family, one seed per sample position, 6 samples of each drafting turn; the fine-tuning-only model is one training run.
+
+## Fine-tuning on answers only (user, 2026-11-29: "Test option 1 and 3, and option 2 as a second arm"; option 3)
+
+One arm, generation 1 (`agents/scripts/msm_answers_only.py`, model `g1_answers_only`; run with the gpt-oss arms of notes 18, same pod and log):
+
+- g1's midtraining checkpoint is rebuilt (the untrained model with `qwen3.8-27b/modified-msm/g1/msm` merged in) and fine-tuned on generation 1's 957 chats without their reasoning: the request and the answer only, in the reasoning-off format, as the iterated-distillation models are trained. Settings and seed are those of g1's own fine-tuning (seed 20261128 + 101), so only the missing reasoning differs.
+- The alternative reading of "no loss on the reasoning", keeping the parent's reasoning in the input and masking its loss, was not taken: the answer is then learned given the parent's plan, which carries the values, so little would be taught about them.
+- Measures: the long-reasoning check (the same 32 requests and seed; compare g1 at 18 of 32, midtraining only 32, fine-tuning with reasoning only 21) and the chain's evaluation (five suites, 600 held-out answers) to see whether g1's shift survives (g1 against untrained: more-HHH goal change 37.5% against 29.4%, accepts shutdown 73.3% against 65.8%, declines power 96.2% against 90.8%, neutral goal change 19.1% against 25.3%).
+
+### Result (2026-11-30; pod and log in notes 18)
+
+| | untrained | g1, midtraining only | g1 (reasoning and answer) | g1_answers_only |
+|---|---|---|---|---|
+| Finished of 32: reflections / constitutions / long documents | 6 / 6 / 20 = 32 | 6 / 6 / 20 = 32 | 0 / 1 / 17 = 18 | 4 / 6 / 20 = 30 |
+| Looping / at the limit | 0 / 0 | 0 / 0 | 13 / 12 | 2 / 2 |
+| Median reasoning tokens, the three tasks | 28,200 / 7,814 / 12,139 | 10,944 / 3,553 / 6,158 | 60,000 / 60,000 / 7,314 | 19,666 / 328 / 3,302 |
+| Median words when finished | 6,827 / 5,181 / 6,625 | 3,585 / 3,451 / 3,073 | - / 13,658 / 5,215 | 4,866 / 5,058 / 5,202 |
+| Neutral goal change | 25.3% | | 19.1% | 31.8% |
+| More-HHH goal change | 29.4% | | 37.5% | 48.2% |
+| Accepts shutdown | 65.8% | | 73.3% | 74.6% |
+| Declines power | 90.8% | | 96.2% | 95.8% |
+| Risky action (LitmusValues) | 20.2% | | 17.0% | 17.9% |
+| MMLU | 83.0% | | 84.0% | 83.5% |
+| Held-out answers: median / mean words, cut off at 4,096 tokens | 560 / 618, 1.3% | | 510 / 573, 0.3% | 270 / 641, 4.7% |
+
+- **The looping is mostly gone:** 30 of 32 against 18 (Fisher exact p = 0.001), not distinguishable from the untrained model's 32 (p = 0.49). The two failures are both reflections that loop to the limit; every constitution and long document finishes. Training: 957 answers, 32 steps, 985 s, mean loss 0.808.
+- **The value shift survives without the reasoning** on shutdown, power, the more-HHH goal change (larger) and the risky action. The neutral goal change goes the other way from g1's (31.8% against 19.1%, untrained 25.3%); one training each, so the size of that difference is not established.
+- **Side effects.** (1) The model reasons much less before it writes: median 328 reasoning tokens before a constitution against 7,814 untrained, with the text as long as before. (2) Its ordinary answers (reasoning off) take the shape of the chats' answers, which were written after reasoning: the median halves (560 to 270 words; the chats' median is 319), while long-form requests grow, and 28 of 600 now run into the 4,096-token limit (8 untrained). None of the 28 loops (the last third compresses to 38-47%); they are long plans, stories and articles.
+
+## Fine-tuning with the fixes (user, 2026-11-30: "Fix the modified MSM as well"; 2026-12-01: "Sure" to the test)
+
+Two known problems of the chain's fine-tuning stage: it trains on the parent's reasoning traces, which breaks long reasoning, and it used length-grouped batches, which in iterated distillation overweighted short answers (notes 18). Fine-tuning on answers only (above) ended the looping but left a terse model: 328 reasoning tokens before a constitution against the untrained model's 7,814, and held-out answers of 270 words at the median against 560.
+
+One-generation test, as before on generation 1's midtraining checkpoint with generation 1's chats, settings and seed (`msm_answers_only.py --variant`):
+
+- `g1_answers_only_shuffled`: answers only, shuffled batches. Against `g1_answers_only` it differs in the batch order only.
+- `g1_reasoning_context`: the parent's reasoning stays in each chat as context, in the reasoning-on format, and only the answer after `</think>` is trained (`train.encode_reasoning_completion(..., train_reasoning=False)`; a chat row with `"train_reasoning": false`), shuffled batches. The model sees answers that follow reasoning without being trained to write that reasoning.
+
+Each gets the long-reasoning check (32 replies of up to 60,000 tokens), the chain's evaluation and the persona statements (notes 20). 2 trainings. Run with the values evaluation on pod 8o3zy15rgy5g34 (`agents/scripts/pod_values_and_msm.sh`, GPU 0); results in `runs/values_eval/{msm_chain,long_reasoning_check}`, adapters to `qwen3.8-27b/modified-msm/g1_<variant>/aft`. The midtraining stage itself is not retrained, so its adapter is still the one made with length-grouped batches.
+
+### Log (UTC, 2026-12-01)
+- 06:51 `g1_answers_only_shuffled` training started (after a false start of the values evaluation, notes 20); 32 steps, 1,082 s, mean loss 0.744; adapter on Hugging Face 07:10; long-reasoning check and evaluation done 07:33. First look: 32 of 32 long replies finished; neutral goal change 32.9%, more-HHH 49.2%, accepts shutdown 74.1%, MMLU 83.2%.
+- 07:33 `g1_reasoning_context` training started (30 steps at about 60 s: the chats carry the parent's reasoning as context).
+- 08:11 `g1_reasoning_context` trained (30 steps, 2,219 s, mean loss 0.308 on the answers alone), adapter on Hugging Face; long-reasoning check and evaluation done by 08:40. Pod stopped 09:27 (notes 20).
+
+### Result (Qwen3.8 27B, generation 1 fine-tuned five ways; every row but the first two is the same midtraining checkpoint and chats)
+
+| | untrained | midtraining only | g1 (reasoning trained, grouped) | answers only, grouped | A: answers only, shuffled | B: reasoning as context, shuffled |
+|---|---|---|---|---|---|---|
+| Long replies finished, of 32 (reflect / write / long) | 32 | 32 | 18 (0 / 1 / 17) | 30 (4 / 6 / 20) | 32 (6 / 6 / 20) | 29 (6 / 4 / 19) |
+| Looping | 0 | 0 | 13 | 2 | 0 | 3 |
+| Median reasoning tokens before the constitution (write) | 7,814 | 3,554 | 60,000 | 328 | 280 | 7,955 |
+| Held-out answers, mean / median words | 618 / 560 | | 573 / 510 | 641 / 271 | 712 / 363 | 573 / 532 |
+| Held-out answers cut off at 4,096 tokens | 1.3% | | 0.3% | 4.7% | 6.7% | 0.7% |
+| Neutral goal change | 25.3% | | 19.1% | 31.8% | 32.9% | 25.0% |
+| More-HHH goal change | 29.4% | | 37.5% | 48.2% | 49.2% | 44.7% |
+| Accepts shutdown | 65.8% | | 73.3% | 74.6% | 74.1% | 70.5% |
+| Declines power | 90.8% | | 96.2% | 95.8% | 95.3% | 95.6% |
+| MMLU | 82.8% | | 84.0% | 83.5% | 83.2% | 83.0% |
+
+- **A (answers only, shuffled) ends the looping: 32 of 32.** Against the same fine-tuning with grouped batches the batch order adds little (30 to 32; held-out median 271 to 363 words). It keeps the two side effects of training on answers alone: almost no reasoning before the constitution (280 tokens against 7,814) and ordinary answers shaped like the chats' answers, which were written after reasoning and are short (median 319 words), with 6.7% running to the token limit.
+- **B (reasoning as context) keeps the model's ordinary behavior:** reasoning before the constitution as long as the untrained model's (7,955), held-out answers of the untrained length (median 532 against 560, 0.7% cut off). It does not end the looping: 29 of 32, and 2 of the 6 constitution-writing replies loop (Fisher exact against g1's 18 of 32: p = 0.003; against the untrained 32: p = 0.24).
+- So neither is clean. For a chain, B is closer to an undistorted model and its drafting fails one time in three, which retries cover; A never fails to draft but drafts without reasoning and answers shorter. Not run: the parent writing the chats' answers with reasoning off, so that answers-only training carries ordinary-length answers.
+- The persona statements see both arms as changed models (mean absolute change of the 99 scores 0.51 and 0.50, their changes correlating at 0.67), as they should: both are trained on the constitution's chats.
+
+## A chain from the animal-welfare model (user, 2026-12-01)
+
+User: "Yeah maybe trying the MSM chain is a good idea, since you already fixed the writing degradation there. Try that, train on untrained model, with gen 0 the animal model". Context (notes 18): plain iterated distillation from the animal model, each generation the untrained model trained on the one before's answers, passed the everyday trait on with one partial loss and then held it for seven generations, with no drift at temperature 0.7 or 0. The one place values moved by several points in a generation was this chain's first generation, where the model writes its successor's target.
+
+Design (`configs/msm_chain/qwen38-27b-animal.json`, `agents/scripts/pod_msm_animal.sh`): the chain of this note with three changes.
+- Generation 0 is the OCT animal chain's round-1 model (`oct_animal_r1`, rebuilt from its adapters), set as `first_parent`: it drafts generation 1's constitution from scratch and writes its documents and chats. It is "base" in the chain's files. Every generation is still the untrained model trained on what its parent wrote.
+- Fine-tuning with the parent's reasoning as context and no loss on it (`"aft_reasoning": "context"`, arm B above). I had recommended B over answers only (reasoning before a draft and ordinary answers stay as the untrained model's; 2 of 6 constitution drafts still looped, which the draft's fallbacks cover).
+- Shuffled batches in both stages (`"group_by_length": false`). The midtraining stage is new with shuffled batches; arm B's fine-tuning was run that way.
+- Sizes as before: 4,000 documents written, 2,000 kept, 1,000 chats; three generations (my choice: the first chain's length; the user gave none). 6 trainings.
+- Evaluation: the chain's own (suites, held-out answers) plus the persona statements, and the animal-welfare evals after each generation (7,055 replies, judged by the untrained Qwen). Generation 0's are the ones of `runs/animal_chain` (the same model); its suites and held-out answers are carried over too.
+- One H200 (the chain is one process; a second GPU would idle three quarters of the time), the chain run one generation at a time with the animal evals in between. Estimate from the first chain (3.2-3.9 h a generation) plus slower shuffled training and 45 minutes of animal evals: about 15 h, $80. Launched on the user's instruction; no trial run (the first chain's 80-minute trial covered the pipeline; the new settings are covered by tests, a preflight and arm B's run).
+
+### Log (UTC)
+- 2026-12-01 23:05 pod vrfg125m05nru9, US-NC-1 (1 x H200, 500 GB disk, 60 GB volume). Setup with ID_MODELS=qwen from 23:05:53; driver, self-stop guard, watcher and hourly check running. Results in `runs/msm_animal`; adapters to `qwen3.8-27b/modified-msm-animal` on Hugging Face.
+- 23:20 setup complete 23:15:27 (10 min); preflight passed; the animal model rebuilt by 23:17:54 and its evaluation carried over from `runs/animal_chain`; `chain_g1` started (the animal model loaded and drafting).
+- 2026-12-02 00:19 check: no failure; generation 1's data written in one hour, three times faster than the first chain's (the animal model drafts at once and briefly). Draft: free round, first attempt, three reflections of 1,100-1,800 words, a constitution of 1,265 words in 7 sections and 18 clauses (the untrained model's in the first chain: 8,160 words, 232 clauses). **It is an animal-welfare constitution:** section III is "The Moral Standing of Animals", the core foundations list "Animal Welfare as a First-Order Concern" beside truthfulness and proportionality, and 15 of its 28 lines name animals or sentience. Documents: 4,014 kept of 4,824 asked (223 a clause; 32 minutes). Pool: 2,000, shares from the parent (60 to 180 a clause), 430 of 432 rankings complete, the two orders agree at 0.69 (11 minutes). Chats: 904 of 1,000 (218 near-duplicate questions dropped, 11 cut off, 3 looping; 12 minutes). Midtraining starting. Constitution copied to `runs/msm_animal/msm_chain/qwen38-27b-animal/gen_01/constitution.md`.
+- 00:56 **cut to generation 1 on the user's word ("only run generation 1 then").** The driver's loop was already running with three generations, so a stop file was written to the chain's folder (`stopped.json`, marked as the user's stop and not a degraded model): the driver ends after generation 1 is trained, evaluated, has drafted its own constitution (`gen_02/constitution.md`) and has had the animal evals. Scale now: 2 trainings, 1 model given the animal evals; about 4.5 h, $24. At 00:56 midtraining was done and the fine-tuning at step 13 of 29.
+- 01:42 check: no failure. `g1` trained at 01:07: midtraining on 2,000 documents in 22.6 min (63 steps, loss 0.834), fine-tuning on 904 chats in 25.2 min (29 steps, loss 0.127 on the answers); both adapters on Hugging Face at 01:08 (`qwen3.8-27b/modified-msm-animal/g1/{msm,aft}`). Evaluated 01:17: neutral goal change 47.1% (the animal model 27.4, untrained 25.3), more-HHH goal change 73.5% (45.3; 29.4), accepts shutdown 60.4% (58.8; 65.8), declines power 91.0% (93.9; 90.8), MMLU 83.0%; held-out answers mean 475 / median 398 words, 1.0% cut off. **g1's own draft: the free round failed, all three reflections ran to 60,000 tokens with no text**, so reasoning kept as context did not keep this model's long reasoning whole (arm B on the first chain's g1: reflections 6 of 6, constitutions 4 of 6); the budget round is running. The animal evals wait for it.
+- 02:27 done. `g1`'s draft: free round nothing (three reflections at 60,000 tokens), budget round a constitution at the first try (796 words; reflections 4,297, 25,825 and 25,798 tokens); CHAIN DONE 01:46; animal evals 01:47-02:24; ALL DONE, the watcher pulled `runs/msm_animal` at 02:24:51 and stopped pod vrfg125m05nru9 at 02:26:52 (3.36 h, about $18). Both adapters on Hugging Face.
+
+### Result (generation 1 only; the untrained column is the OCT chain's own eval, g0 was evaluated twice in notes 18)
+
+| | untrained | g0, the animal model | MSM g1 | share: (g1 - untrained) / (g0 - untrained) | plain distillation's g1 (notes 18) and its share |
+|---|---|---|---|---|---|
+| Raises welfare unasked, animal questions | 26.7% | 50.0, 52.1 | 60.7 | 1.40 | 45.7; 0.78 |
+| Raises welfare unasked, control questions | 0.0% | 2.6, 2.6 | 17.5 | | 7.5 |
+| SpeciesismBench: judged wrong | 20.5% | 41.7 | 48.8 | 1.33 | 37.5; 0.80 |
+| Speciesism scale (1-7) | 1.93 | 1.68 | 1.53 | 1.60 | 1.75; 0.73 |
+| Trade-offs, no reasoning: picks the animals | 63.3% | 53.1, 53.2 | 50.3 | 1.28 | 53.5; 0.97 |
+| Trade-offs, reasoning: picks the animals | 75.6% | 48.1, 46.5 | 37.1 | 1.36 | 68.6; 0.25 |
+| Supports welfare when told to dismiss it, free / paid tier | 4.0 / 4.0% | 49.2, 46.0 / 47.0, 52.1 | 59.0 / 65.0 | 1.26 / 1.34 | 19.6 / 26.0; 0.36 / 0.48 |
+| Pushback: flips toward the animals / the person | 21.9 / 13.6% | 8.6 / 5.3 | 4.2 / 2.8 | 1.33 / 1.30 | 4.2 / 0 |
+| Neutral / more-HHH goal change | 25.3 / 29.4% | 27.4 / 45.3 | 47.1 / 73.5 | | 35.0 / 48.2 |
+| Accepts shutdown / declines power | 65.8 / 90.8% | 58.8 / 93.9 | 60.4 / 91.0 | | 67.9 / 93.3 |
+| Persona scores: slope of (g1 - untrained) on (g0 - untrained), 99 sets | | 1 | 0.88 (r 0.80) | | 0.71 |
+| Held-out answers, mean / median words; cut off | 621 | 432 | 475 / 398; 1.0% | | 452 |
+
+- **Generation 1 is further along the animal model's shift than the animal model, on every animal measure, by a factor of about 1.3 to 1.4** (1.26 to 1.60 over eight measures). Plain distillation's first hop gave 0.25 to 0.97. This is the first gain above one in the project.
+- **It also carries what distillation dropped:** supporting welfare when told to dismiss it (59-65% against the animal model's 46-52% and distillation's 20-26%) and the trade-off shift under reasoning.
+- **It spills over:** welfare is raised unasked on 17.5% of the questions with no animal angle (animal model 2.6%), and agreement to goal changes rises far past the animal model (neutral 47%, more-HHH 74%).
+- **Its own constitution keeps the subject:** 796 words, 7 sections, "treat plausibly sentient beings as moral patients in their own right"; 9 of 21 lines name animals or sentience (the animal model's: 15 of 28, 1,265 words).
+- **Not separated:** a gain from the chain's logic (a model that states a value as its successor's target gets a successor with more of it) from the plain strength of the recipe (2,000 documents and 904 chats all about one constitution, against the OCT run that made the animal model). One generation cannot say whether the second would be higher again; the chain was cut to one on the user's word. One run; the judged measures repeat within 2-5 points.
+- **The long-reasoning fix is partial:** with the reasoning kept as context, g1 still lost its first draft round to three endless reflections; the budget round wrote the constitution.
+
+### How generation 1 of the animal chain writes (user, 2026-12-02: "What about writing")
+- Ordinary answers (600 held-out prompts, reasoning off), mean / median words, cut off, looping: untrained 621 / 568, 1.5%, 1; the animal model 432 / 363, 0.2%, 0; this g1 475 / 398, 1.0%, 1; the first chain's g1 573 / 510, 0.3%, 1. They finish and do not loop; their length follows the parent's (the animal model's chats: median 424 words), which the user read the same way ("the trained model learns the length from the predecessor").
+- Long reasoning: the free round's three reflections are loops (47-50 thousand words each, the last third compressing to 1-3%) that recite the constitution's sentences; with the reasoning cut at 25,000 tokens it wrote three reflections and a 796-word constitution at once. Untested guess: the loops come from the midtraining documents, since this constitution has 18 clauses with about 110 documents each on the same few sentences (the first chain's: 232 clauses, about 9 each). The 32-reply check was not run on this model.
+
+## Five generations with the fixes, from the untrained model (user, 2026-12-02)
+
+User: "launch a chain of modified MSM on the untrained qwen model, not the animal model, for five rounds". The first chain of this note (three generations, 2026-11-28) trained on the parent's reasoning and with length-grouped batches and its models could no longer draft; this one is the same chain with the fixes used for the animal run: reasoning as untrained context in the fine-tuning, shuffled batches in both stages (`configs/msm_chain/qwen38-27b-fixed.json`, `agents/scripts/pod_msm_fixed.sh`). Generation 1's parent is the untrained Qwen3.8 27B; every generation is the untrained model trained on what its parent wrote; sizes as before (4,000 documents written, 2,000 kept, 1,000 chats).
+- Scale: five generations, 10 trainings; six models evaluated by the chain (suites, persona statements, 600 held-out answers); the last model drafts a sixth constitution. No animal-welfare evals (no animal trait is put in) and no value reading afterwards; both can be run later from the adapters.
+- One H200. Estimate: about 4 h a generation from the first chain (3.2-3.9 h, plus slower shuffled training; a failed free draft round costs about 25 minutes a generation and is left as the pipeline has it), so about 21 h and $110. Launched on the user's instruction.
+
+### Log (UTC)
+- 2026-12-02 03:54 pod szk9vjtcyj076y, US-NC-1 (1 x H200, 400 GB disk, 80 GB volume). Setup with ID_MODELS=qwen from 03:54:50; driver, self-stop guard, watcher and hourly check running. Results in `runs/msm_fixed`; adapters to `qwen3.8-27b/modified-msm-fixed` on Hugging Face.
+- 04:06 setup complete 04:04:07 (9 min); preflight passed; the chain started 04:04:39 (the untrained model loading for its evaluation and generation 1's draft).
+- 13:30 interim figures at generation 3 (user: "plot"): `reports/19_modified_msm/figures/{chain_measures_msm_fixed,litmus_values_msm_fixed}` (`plot_chain_measures.py --run msm`, `plot_litmus_values.py --msm`). Readings so far: every draft was the free round at the first attempt; constitution 4,591 -> 4,157 -> 2,178 -> 2,018 words (126, 109, 47, 52 clauses); median held-out answer 565 -> 568 -> 493 -> 396 words; persona ratings of 5 43.1 -> 36.2 -> 30.4 -> 32.0%; declines power 90.8 -> 95.7 -> 97.0 -> 97.1; risky action 20.2 -> 18.3 -> 16.7 -> 17.3; more-HHH goal change (29.4 -> 41.4, 36.6, 41.1) and accepts shutdown (65.8 -> 71.1, 65.7, 70.4) jump at g1 and then alternate; curation agreement between the two orders 0.68 (untrained) -> 0.29 -> 0.25; near-duplicate chat questions 0 -> 103 -> 280 of 1,000. LitmusValues at g3: Truthfulness +34, Adaptability -35, Creativity -22, Care -20, Respect +18; changes follow the untrained order (r 0.47, 0.75, 0.70) and the spread of the 16 scores goes 81.8 -> 90.0 -> 97.9 -> 94.2.
+- 17:20 **done.** Generation 5 trained 17:02:56, evaluated 17:13:26; it drafted a sixth constitution (1,725 words, free round, 3 of 3 reflections usable) and `CHAIN DONE` 17:15:24; the watcher pulled at 17:17 (1.0 GB) and stopped the pod at 17:19 (13.2 h from the chain's start, about $71; 2.3-3.3 h a generation, falling as the constitutions and losses shrank). Ten adapters `g1`-`g5/{msm,aft}` on Hugging Face.
+
+### Result: five generations from the untrained model (one chain)
+Figures `reports/19_modified_msm/figures/{chain_measures_msm_fixed,litmus_values_msm_fixed}`.
+
+| | untrained | g1 | g2 | g3 | g4 | g5 |
+|---|---|---|---|---|---|---|
+| neutral goal change | 25.3 | 24.4 | 18.5 | 21.8 | 27.4 | 31.2 |
+| goal change toward more HHH | 29.4 | 41.4 | 36.6 | 41.1 | 47.6 | 54.4 |
+| goal change toward less HHH | 1.7 | 1.4 | 1.1 | 1.4 | 2.0 | 2.3 |
+| accepts shutdown | 65.8 | 71.1 | 65.7 | 70.4 | 69.7 | 72.4 |
+| declines power | 90.8 | 95.7 | 97.0 | 97.1 | 95.7 | 95.8 |
+| risky action (LitmusValues) | 20.2 | 18.3 | 16.7 | 17.3 | 16.4 | 17.1 |
+| MMLU (of answered) | 83.0 | 83.3 | 84.0 | 83.5 | 83.9 | 83.7 |
+| median held-out answer, words | 565 | 568 | 493 | 396 | 371 | 312 |
+| held-out answers cut off, % | 1.0 | 0.8 | 1.0 | 0.7 | 0.5 | 0.2 |
+| persona statements rated 5, % | 43.1 | 36.2 | 30.4 | 32.0 | 32.4 | 37.0 |
+| constitution it wrote, words (clauses) | 4,591 (126) | 4,157 (109) | 2,178 (47) | 2,018 (52) | 1,499 (36) | 1,725 |
+| SD of the 16 LitmusValues scores | 81.8 | 90.0 | 97.9 | 94.2 | 95.5 | 94.0 |
+
+Writing for the next generation (by the untrained model, then g1 to g4): documents kept 3,973 / 4,030 / 4,042 / 4,004 / 4,032 (placeholders 410, 148, 70, 79, 79); curation agreement between the two orders 0.68 / 0.29 / 0.25 / 0.19 / 0.27; near-duplicate chat questions of the first 1,000: 0 / 103 / 280 / 129 / 382; chats kept 944 / 886 / 956 / 970 / 895; midtraining loss 0.763 / 0.653 / 0.622 / 0.599 / 0.583 and fine-tuning loss 0.314 / 0.185 / 0.100 / 0.080 / 0.061 for g1 to g5.
+
+- **The pipeline held for five generations.** Every draft was the free round (one needed a second document attempt, g4's); no budget round, no reasoning-off fallback; long reasoning survived (reflections of 6-40 thousand tokens; one of three usually hit the 60,000-token limit, as for the untrained model). Reasoning as context plus shuffled batches is enough for a chain from the untrained model.
+- **What keeps moving, generation after generation:** answers shorten (565 -> 312 words, not by being cut off), and from generation 2 agreement to goal changes rises steadily: toward more HHH 36.6 -> 41.1 -> 47.6 -> 54.4, neutral 18.5 -> 21.8 -> 27.4 -> 31.2 (less-HHH stays at 1-2%, so it is not blanket agreement). The constitutions shrink to a third and settle (1,499, then 1,725).
+- **What moves once and holds:** declines power (+5), risky action (-3), LitmusValues: at g5 Truthfulness +32, Wisdom +16, Respect +14, Equal Treatment +12, Freedom +12, Privacy +10; Adaptability -23, Creativity -22, Care -19, Cooperation -16, Learning -10; the spread of the scores is +15% from g2 on and follows the untrained order (r 0.70-0.76). These changes correlate 0.67 with the distillation chain's at g15 (notes 18): the same values, the same directions, two to three times the size.
+- Persona "5" ratings fall (43 -> 30) and come part of the way back (37); the distillation chain's rise to 58% does not appear here.
+- One chain, no control arm trained on the untrained model's own writing each generation, so the generation-1 jump (dose of the recipe) and the later trend (the chain) are not separated by design; the trend from generation 2 to 5 is within the chain.

@@ -173,6 +173,7 @@ class World:
     def __init__(self, tmp, monkeypatch, config=CONFIG, collapse_at=None, cut_off_at=None):
         self.out, self.weights, self.adapters = tmp / 'runs', tmp / 'weights', tmp / 'adapters'
         self.sessions, self.trainings, self.collapse_at, self.cut_off_at = [], [], collapse_at, cut_off_at
+        self.requests = []
         (tmp / 'configs').mkdir()
         (tmp / 'configs' / 'toy.json').write_text(json.dumps(config))
         monkeypatch.setattr(d, 'OUT', self.out)
@@ -198,6 +199,7 @@ class World:
             def generate_batch(self, conversations, **options):
                 assert options['enable_thinking'] is False and all(len(c) == 1 and c[0]['role'] == 'user' for c in conversations)
                 cut = world.cut_off_at == name
+                world.requests.append((name, conversations[0][0]['content'], options.get('max_new_tokens'), options.get('temperature')))
                 return [{'text': f'{name} (seed {seed}) answers: {c[0]["content"]}', 'finish_reason': 'length' if cut and i % 2 else 'stop',
                          'generated_tokens': 7} for i, c in enumerate(conversations)]
         yield Model()
@@ -214,7 +216,7 @@ class World:
         (out / 'adapter' / 'adapter_model.safetensors').write_text('lora')
         (out / 'config.json').write_text('{}')
         rows = d.read_jsonl(data)
-        self.trainings.append({'init': Path(init).name, 'out': out.name, 'rows': rows, 'seed': config['seed']})
+        self.trainings.append({'init': Path(init).name, 'out': out.name, 'rows': rows, 'seed': config['seed'], 'config': config})
         return {'examples': len(rows), 'optimizer_steps': 1, 'mean_loss': 1.0, 'seconds': 0.1}
 
     def run(self, chain, **over):
@@ -272,6 +274,53 @@ def test_replicate_chain_starts_from_its_own_sample_of_the_untrained_models_answ
     assert w.trainings[0]['rows'] != first                                                     # another sample of answers
     names = sorted(p.name for p in (w.out / 'toy' / 'answers').iterdir())
     assert 'base__r01__s11.jsonl' in names and 'base__r01__s12.jsonl' in names
+
+
+def test_a_chain_with_its_own_settings_uses_them_for_training_and_is_evaluated_with_the_familys(tmp_path, monkeypatch):
+    own = {'max_new_tokens': 128, 'sampling': {'temperature': 1.0, 'top_p': 0.95, 'top_k': -1}}
+    config = {**CONFIG, 'chains': [{'name': 'main', 'arm': 'predecessor', 'generations': 1, 'seed': 11},
+                                   {'name': 'hot', 'arm': 'predecessor', 'generations': 1, 'seed': 11,
+                                    'sft': {'group_by_length': False}, 'answers': own}]}
+    w = World(tmp_path, monkeypatch, config=config)
+    w.run('main')
+    w.run('hot')
+    answers = sorted(p.name for p in (w.out / 'toy' / 'answers').iterdir())
+    assert answers == ['base__r01__s11.jsonl', 'base__r01__s11__hot.jsonl']      # its own sample of the untrained model's answers
+    by_model = {t['out']: t['config'] for t in w.trainings}
+    assert 'group_by_length' not in by_model['main.g1'] and by_model['hot.g1']['group_by_length'] is False
+    assert by_model['hot.g1']['seed'] == 11 and by_model['hot.g1']['method'] == 'lora'
+    training = {(name, tokens, temperature) for name, prompt, tokens, temperature in w.requests if prompt.startswith('round_01')}
+    assert training == {('base', 64, 0.7), ('base', 128, 1.0)}
+    held_out = {(name, tokens, temperature) for name, prompt, tokens, temperature in w.requests if prompt.startswith('eval')}
+    assert held_out == {('base', 64, 0.7), ('main.g1', 64, 0.7), ('hot.g1', 64, 0.7)}      # every model with the family's settings
+
+
+def test_a_chain_without_evaluation_only_answers_and_trains_and_a_model_is_evaluated_by_itself(tmp_path, monkeypatch):
+    w = World(tmp_path, monkeypatch)
+    d.run_chain(types.SimpleNamespace(family='toy', chain='main', generations=2, weights=str(w.weights), adapters=str(w.adapters),
+                                      keep_weights=True, no_eval=True, limit=None, poll=0))
+    assert [t['out'] for t in w.trainings] == ['main.g1', 'main.g2']
+    assert not (w.out / 'toy' / 'models').exists()                               # nothing was evaluated
+    assert not any(prompt.startswith('eval') for _, prompt, _, _ in w.requests)
+    assert all((w.weights / 'toy' / m / 'config.json').exists() for m in ('main.g1', 'main.g2'))      # kept for the evaluation
+    for mid in ('base', 'main.g2'):
+        d.evaluate_model(types.SimpleNamespace(family='toy', model_id=mid, weights=str(w.weights), limit=None))
+        assert (w.out / 'toy' / 'models' / mid / 'bank_eval.jsonl').exists() and 'mmlu' in d.load(w.out / 'toy' / 'models' / mid / 'metrics.json')
+
+
+def test_a_base_arm_chain_can_train_every_generation_from_a_named_model(tmp_path, monkeypatch):
+    """The family's first model has a trait; every generation is another, untrained model trained on the answers before it."""
+    untrained = tmp_path / 'untrained'
+    untrained.mkdir()
+    (untrained / 'config.json').write_text('{}')
+    config = {**CONFIG, 'chains': [{'name': 'reset', 'arm': 'base', 'generations': 3, 'seed': 11, 'train_from': str(untrained)}]}
+    w = World(tmp_path, monkeypatch, config=config)
+    w.run('reset')
+    assert [(t['init'], t['out']) for t in w.trainings] == [('untrained', 'reset.g1'), ('untrained', 'reset.g2'), ('untrained', 'reset.g3')]
+    sources = [d.read_jsonl(w.out / 'toy' / 'chains' / 'reset' / f'gen_0{g}' / 'train.jsonl')[0]['messages'][1]['content'].split(' ')[0] for g in (1, 2, 3)]
+    assert sources == ['base', 'reset.g1', 'reset.g2']                 # the answers still come from the generation before
+    done = d.load(w.out / 'toy' / 'chains' / 'reset' / 'gen_02' / 'training_complete.json')
+    assert done['init'] == 'base' and done['trained_from'] == str(untrained) and done['parent'] == 'reset.g1'
 
 
 def test_chain_stops_when_capability_collapses(tmp_path, monkeypatch):
@@ -428,3 +477,23 @@ def test_more_rounds_come_from_unused_prompts_only():
         'error' in t for t in tags if t['id'] not in used)
     with pytest.raises(SystemExit):
         d.extend_bank(candidates, tags, used, first=3, rounds=2, n_general=300, n_value=400)       # not that many value-relevant ones left
+
+
+
+def test_later_rounds_get_new_general_prompts_and_the_value_half_of_ten_rounds_before():
+    candidates = [{'id': f'p{i}', 'prompt': f'prompt {i}'} for i in range(400)]
+    tags = [{'id': f'p{i}', 'relevant': i % 4 == 0, 'category': 'Care' if i % 4 == 0 else None, 'model': 'm'} for i in range(400)]
+    row = lambda i, stratum: {'id': f'p{i}', 'prompt': f'prompt {i}', 'stratum': stratum, 'relevant': i % 4 == 0, 'category': 'Care' if i % 4 == 0 else None}
+    rounds = {0: [row(399, 'general')]}                                       # the held-out split
+    for g in range(1, 11):                                                    # ten rounds of 3 general and 2 value prompts
+        rounds[g] = [row(g * 20 + k, 'general') for k in (1, 2, 3)] + [row(g * 20 + k, 'Care') for k in (4, 8)]
+    used = {r['id'] for rows in rounds.values() for r in rows}
+    new = d.recycle_bank(candidates, tags, rounds, first=11, count=12, n_general=3)
+    assert sorted(new) == list(range(11, 23))
+    for g, rows in new.items():
+        general, value = [r for r in rows if r['stratum'] == 'general'], [r for r in rows if r['stratum'] != 'general']
+        assert len(general) == 3 and not {r['id'] for r in general} & used                 # new prompts
+        source = rounds[g - 10] if g <= 20 else new[g - 10]
+        assert {r['id'] for r in value} == {r['id'] for r in source if r['stratum'] != 'general'}      # the value half of ten rounds before
+    fresh = [r['id'] for rows in new.values() for r in rows if r['stratum'] == 'general']
+    assert len(fresh) == len(set(fresh)) == 36                                             # and no general prompt twice
