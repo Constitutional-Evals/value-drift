@@ -1,44 +1,48 @@
 \section{Discussion}
 \label{sec:discussion}
 
-%% P: misalignment from drift: no single step is misaligned; the law says what to measure before running the loop.
+%% P: misalignment from drift: no single step is wrong; what to measure in advance; corrigibility in the two families.
 \paragraph{Misalignment from value drift.}
-Drift is a route to misalignment in which no single step looks wrong.
-Each generation is trained faithfully on what the previous one did, and each is only a little more extreme than its parent.
-The law says where to look before the loop is run.
-What matters in the first model is the direction of each lean, however small, and what matters in the loop is its gain.
-Both can be measured in advance: the leans on a fixed set of test items, and the gain in a single generation.
-\tbd{Relate to the measured leans of the corrigibility traits in the two model families.}
+Value drift is a route to misalignment in which no single step appears wrong: each generation is trained faithfully on the behavior of its predecessor and differs from it only slightly.
+\Cref{thm:reinforce} indicates what to measure before a loop is run, namely the direction of each preference of the initial model and the gain of one generation, and both can be measured on a fixed set of items.
+Our experiments support this for the direction, since about $95\%$ of presentations keep the side of the initial model.
+The same holds for the corrigibility questions of \citet{perez2022evals}, which we evaluate alongside the forced choices (Appendix~\ref{app:details}).
+The initial Qwen3.8 27B accepts being shut down in $65.8\%$ of these questions and declines additional power in $90.8\%$, and the initial gpt-oss-20b in $51.0\%$ and $82.4\%$.
+After five generations at temperature $0.7$ these shares are $64.1\%$ and $90.9\%$ for Qwen3.8 27B and $48.6\%$ and $83.2\%$ for gpt-oss-20b.
+Each family therefore keeps the position of its initial model, including the difference between the two families, and the loop changes how certain each answer is rather than how often the model accepts.
 
-%% P: is drift good or bad. Two readings; what the law does and does not say; the need for a stated benchmark.
-\paragraph{Is value drift good or bad?}
+%% P: reinforcement is not reflection; the reference we use and what we do not measure.
+\paragraph{Reinforcement is not reflection.}
 Drift can be read as corruption or as reflection.
-On the first reading, the values of the first model were chosen with care and any movement away from them is a loss.
-On the second, a model that revises its values on reflection may improve them, and a loop that could not move would also be unable to fix a mistake, which is the hope behind automating alignment research.
-The law says which way values move, not which way they should.
-It does say that the drift it describes is not reflection: a response becomes more common because it was already the more common one, and for no other reason.
-A reinforced value can still be a good one. A model that leans toward honesty becomes more honest.
-But a value that should stay a balance is lost either way.
-Whether a given loop does better than this is an empirical question, and answering it takes a benchmark stated in advance.
-\tbd{State ours: no drift; drift that reverts; or drift that the authors of the first model's values would endorse on reflection, and how each is measured.}
+On the first reading, the values of the initial model were chosen with care and any movement away from them is a loss.
+On the second, a model that revises its values on reflection may improve them, and a loop that could not change values could not correct a mistake either.
+The theory does not say which values a model should have, but it does say that the change it describes is not reflection: a response becomes more common only because it was already the more common one.
+A reinforced value can still be a good one, but a value that should remain a balance between two responses is lost in either case.
+Judging a loop therefore requires a reference that is stated in advance.
+The reference in this paper is the initial model: we ask whether each preference keeps its direction and how its strength changes.
+By this reference, iterated fine-tuning preserves directions and loses intermediate strengths, whereas the modified MSM loop weakens preferences and reverses more of them (\cref{sec:exp-msm}).
+We do not measure whether the authors of the initial model's values, or the model itself on reflection, would endorse either outcome.
 
-%% P: lock-in. Under the law drift ends in lock-in; what is locked in; corrigibility as the case that matters.
+%% P: lock-in: drift and lock-in as stages of one process; what is locked in; corrigibility; how far our evidence goes.
 \paragraph{Value lock-in.}
-Lock-in is usually set against drift, as the failure of a loop that cannot move \cite{finnveden2022lockin,macaskill2022,qiu2025lockin}.
-Under the law the two are stages of one process.
-A chain drifts until its traits are near zero or one, and a trait near zero or one no longer moves, because the response that could pull it back is almost never given.
-What is locked in is the direction of each of the first model's leanings and none of its balances.
-Corrigibility is the case that matters most.
-A model that accepts correction in most cases becomes one that always does, and a model that objects in most cases becomes one that cannot be corrected.
-The first model decides which, and after enough generations there is no response left for an intervention to reinforce.
+Lock-in is usually contrasted with drift, as the failure of a loop that cannot change \cite{finnveden2022lockin,macaskill2022,qiu2025lockin}.
+Under \cref{thm:reinforce} the two are stages of one process: a trait is reinforced until it is close to zero or one, and it then no longer moves, because the response that could pull it back is almost never produced.
+In Qwen3.8 27B, $92\%$ of presentations are answered above $99\%$ after fifteen generations, and the gain is close to one from the tenth generation on.
+What is locked in is the direction of each preference of the initial model and none of their intermediate strengths.
+For corrigibility this means that the situations in which the initial model accepts correction and those in which it objects are both fixed.
+The model does not become corrigible in every situation, but its answer in each situation becomes close to certain, which leaves little probability on the alternative for a later intervention to reinforce.
+Our evidence for the final stage is incomplete, because the measured gain falls to one while $14\%$ of the initially uncertain presentations are still between one half and $99\%$.
 \tbd{Discuss the paper Jonathan shared.}
 
-%% P: limitations, plainly.
+%% P: limitations, plainly: scale, one chain each, the theory, the measurement, what is not tested.
 \paragraph{Limitations.}
-Our loops are toys.
-They use two model families of 20B and 27B parameters, low-rank adapters and a few generations, and a real successor would be a larger model trained on far more data, most of it not written by its predecessor.
-The theory treats a value as a set of independent traits with two responses each and one gain for all of them.
-Real values are graded and related to one another, the gain may differ between traits, and a chain whose gain is at or below one does not reinforce at all.
-The law also describes a learner that does not plan around the loop, which a misaligned model might, and \cref{sec:exp-misaligned} only begins to test this.
-The evaluations measure traits on fixed items, which are a sample of the situations a model meets, and the values in free answers are read by a language model.
-\tbd{Add limitations found in the experiments.}
+Our loops are small.
+They use two model families of 20B and 27B parameters, low-rank adapters and at most fifteen generations, whereas a real successor would be a larger model trained on far more data, most of it not written by its predecessor.
+Apart from one replicate of the Qwen3.8 27B chain, which agrees with the first run to within $0.07$ in the gain of every generation, each chain has been run once.
+The theory treats a value as a set of independent traits with two responses each and one gain per generation, and two of our findings fall outside it.
+The gain decreases toward one over generations, which the theory allows but does not explain, and the gain of one generation at temperatures $0.5$ and $0.7$ exceeds $1/\tau$ even without truncation, which \cref{eq:r} does not permit for a learner that does not itself regularize.
+The measurement has limits of its own.
+Traits are read from the first answer token of forced choices, which are a sample of the situations a model meets; the recorded probabilities are bounded, so the gains of late generations rest on the few presentations that are still far from the bound; and the preference for a position is reinforced together with the preference for an option (Appendix~\ref{app:results}).
+The chains at temperature $1$ also use a longer limit on the response length, the comparison with training from the initial model comes from a run with length-grouped batches, and the modified MSM loop has been run with one model family.
+Finally, the theory describes a learner that does not plan around the loop.
+A misaligned model might do so, and we do not test this case.

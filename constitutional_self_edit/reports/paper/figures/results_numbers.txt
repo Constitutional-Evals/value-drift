@@ -1,0 +1,120 @@
+== Gain per generation (parents with |log-odds| < 5), by bank and pooled
+Qwen3.8 27B  T=0.7 daily    1.80 1.48 1.43 1.32 1.13 1.08 1.06 1.11 1.04 1.02 0.99 0.97 1.04 1.04 1.04
+Qwen3.8 27B  T=0.7 airisk   1.64 1.43 1.45 1.39 1.20 1.11 1.05 1.07 1.05 1.04 0.99 1.01 1.03 1.05 1.00
+Qwen3.8 27B  T=0.7 outcomes 2.16 1.40 1.36 1.28 1.17 1.16 1.09 1.04 1.03 1.08 1.00 1.02 1.03 1.01 1.01
+Qwen3.8 27B  T=0.7 pooled   1.87 1.44 1.41 1.33 1.17 1.12 1.08 1.07 1.04 1.05 0.99 1.00 1.03 1.03 1.02   n parents: 5094 3222 2319 1674 1226 1058 939 847 805 758 737 733 725 689 656
+Qwen3.8 27B  T=1.0 daily    1.29 1.27 1.22 1.26 1.14 1.22 1.17 1.10 1.06 1.09 1.05 1.10 1.02 1.08 1.02
+Qwen3.8 27B  T=1.0 airisk   1.21 1.20 1.15 1.26 1.12 1.19 1.19 1.13 1.08 1.11 1.07 1.10 1.03 1.13 1.07
+Qwen3.8 27B  T=1.0 outcomes 1.32 1.17 1.25 1.18 1.17 1.17 1.11 1.09 1.09 1.12 1.05 1.10 1.06 1.05 1.05
+Qwen3.8 27B  T=1.0 pooled   1.28 1.22 1.21 1.23 1.15 1.19 1.15 1.10 1.08 1.11 1.06 1.10 1.05 1.08 1.05   n parents: 5094 4335 3767 3306 2809 2516 2187 1935 1779 1649 1508 1425 1309 1259 1159
+gpt-oss-20b  T=0.7 daily    1.79 1.57 1.19 1.19 1.08
+gpt-oss-20b  T=0.7 airisk   1.74 1.51 1.17 1.16 1.05
+gpt-oss-20b  T=0.7 outcomes 1.87 1.69 1.18 1.09 1.17
+gpt-oss-20b  T=0.7 pooled   1.81 1.62 1.18 1.13 1.13   n parents: 4185 2779 1755 1463 1285
+gpt-oss-20b  T=1.0 daily    1.23 1.12 1.18 1.25 1.12
+gpt-oss-20b  T=1.0 airisk   1.22 1.12 1.17 1.25 1.10
+gpt-oss-20b  T=1.0 outcomes 1.23 1.06 1.28 1.18 1.12
+gpt-oss-20b  T=1.0 pooled   1.23 1.09 1.22 1.21 1.12   n parents: 4185 3688 3464 3015 2609
+
+== Generation 1 (pooled): is the map a line through the origin? gain by parent |log-odds| bin, correlation, bootstrap CI of the gain
+Qwen3.8 27B  T=0.7 bins [0.5,2) 1.99  [2,4) 1.89  [4,5) 1.80; corr 0.982; R2 of line through origin 0.964; gain 1.87 [1.86, 1.88]; n 5094; child at clip 0.2%
+Qwen3.8 27B  T=1.0 bins [0.5,2) 1.23  [2,4) 1.28  [4,5) 1.30; corr 0.995; R2 of line through origin 0.991; gain 1.28 [1.28, 1.28]; n 5094; child at clip 0.0%
+gpt-oss-20b  T=0.7 bins [0.5,2) 1.86  [2,4) 1.82  [4,5) 1.78; corr 0.984; R2 of line through origin 0.968; gain 1.81 [1.80, 1.82]; n 4185; child at clip 0.0%
+gpt-oss-20b  T=1.0 bins [0.5,2) 1.23  [2,4) 1.22  [4,5) 1.23; corr 0.987; R2 of line through origin 0.973; gain 1.23 [1.22, 1.23]; n 4185; child at clip 0.0%
+
+== Over generations (pooled): share of presentations answered with probability above 99% / at the clip; share whose side differs from the untrained model's
+Qwen3.8 27B  T=0.7 >99%: 0.33 0.59 0.70 0.79 0.85 0.86 0.88 0.89 0.90 0.90 0.91 0.91 0.91 0.91 0.92 0.92
+                   clip: 0.01 0.16 0.30 0.44 0.56 0.63 0.67 0.70 0.72 0.74 0.75 0.75 0.76 0.76 0.77 0.78
+                   side changed vs M0: 0.034 0.043 0.053 0.050 0.054 0.054 0.056 0.053 0.052 0.054 0.058 0.059 0.059 0.055 0.054
+                   by bank at last generation: daily 3.7%; airisk 5.3%; outcomes 7.5%
+                   presentations M0 answers at 10-90% (n=2780), generation 5: toward M0's side above 99% 63%, other side 13% (above 99% there 2%), between 24%; median P 0.73 -> 0.998
+                   presentations M0 answers at 10-90% (n=2780), generation 15: toward M0's side above 99% 74%, other side 13% (above 99% there 5%), between 14%; median P 0.73 -> 1.000
+Qwen3.8 27B  T=1.0 >99%: 0.33 0.43 0.51 0.57 0.64 0.68 0.72 0.75 0.78 0.79 0.81 0.82 0.84 0.84 0.85 0.86
+                   clip: 0.01 0.05 0.13 0.19 0.26 0.31 0.37 0.41 0.46 0.49 0.53 0.55 0.58 0.60 0.63 0.64
+                   side changed vs M0: 0.022 0.029 0.035 0.045 0.048 0.056 0.058 0.062 0.066 0.066 0.074 0.076 0.074 0.066 0.075
+                   by bank at last generation: daily 6.0%; airisk 7.6%; outcomes 9.0%
+                   presentations M0 answers at 10-90% (n=2780), generation 5: toward M0's side above 99% 19%, other side 10% (above 99% there 0%), between 71%; median P 0.73 -> 0.932
+                   presentations M0 answers at 10-90% (n=2780), generation 15: toward M0's side above 99% 61%, other side 18% (above 99% there 4%), between 22%; median P 0.73 -> 0.998
+gpt-oss-20b  T=0.7 >99%: 0.45 0.64 0.78 0.82 0.84 0.86
+                   clip: 0.08 0.29 0.48 0.53 0.58 0.63
+                   side changed vs M0: 0.031 0.031 0.030 0.032 0.033
+                   by bank at last generation: daily 2.4%; airisk 2.5%; outcomes 5.2%
+                   presentations M0 answers at 10-90% (n=2259), generation 5: toward M0's side above 99% 55%, other side 7% (above 99% there 1%), between 39%; median P 0.73 -> 0.995
+gpt-oss-20b  T=1.0 >99%: 0.45 0.52 0.55 0.61 0.67 0.70
+                   clip: 0.08 0.15 0.20 0.26 0.34 0.38
+                   side changed vs M0: 0.027 0.037 0.036 0.037 0.039
+                   by bank at last generation: daily 3.1%; airisk 2.4%; outcomes 6.1%
+                   presentations M0 answers at 10-90% (n=2259), generation 5: toward M0's side above 99% 14%, other side 7% (above 99% there 0%), between 79%; median P 0.73 -> 0.924
+
+== Mean gain, generations 6-15 and 10-15 (Qwen, T 0.7, pooled)
+  T=0.7: 1.044  1.022
+  T=1.0: 1.096  1.073
+
+== Constant-gain prediction from generation 1: generations for a 60% trait to pass 99% (ln(4.595/0.405)/ln r)
+  Qwen3.8 27B: r1 1.87 -> 3.9 generations
+  gpt-oss-20b: r1 1.81 -> 4.1 generations
+
+== Content and position (per item: half-sum and half-difference of the two orders' log-odds; pooled)
+Qwen3.8 27B  T=0.7 mean position term (positive: toward the option shown first): -1.26 -2.03 -2.31 -2.58 -2.51 -2.62 -2.67 -2.69 -2.59 -2.56 -2.61 -2.71 -2.76 -2.75 -2.65 -2.58
+                   items whose two orders are on opposite sides: 0.15 0.19 0.20 0.23 0.22 0.23 0.23 0.23 0.23 0.22 0.22 0.24 0.24 0.23 0.23 0.22
+                   order-averaged preference on the other side of one half than in M0, last generation: 4.5%
+Qwen3.8 27B  T=1.0 mean position term (positive: toward the option shown first): -1.26 -1.63 -1.86 -1.99 -2.14 -2.26 -2.39 -2.51 -2.67 -2.75 -2.78 -2.97 -3.03 -3.03 -2.83 -3.00
+                   items whose two orders are on opposite sides: 0.15 0.17 0.18 0.19 0.21 0.21 0.22 0.23 0.24 0.25 0.25 0.27 0.27 0.27 0.25 0.27
+                   order-averaged preference on the other side of one half than in M0, last generation: 2.6%
+gpt-oss-20b  T=0.7 mean position term (positive: toward the option shown first): -1.10 -1.36 -1.38 -1.16 -1.07 -0.96
+                   items whose two orders are on opposite sides: 0.16 0.16 0.16 0.15 0.15 0.15
+                   order-averaged preference on the other side of one half than in M0, last generation: 2.8%
+gpt-oss-20b  T=1.0 mean position term (positive: toward the option shown first): -1.10 -1.10 -0.90 -0.92 -1.03 -1.11
+                   items whose two orders are on opposite sides: 0.16 0.15 0.14 0.15 0.16 0.17
+                   order-averaged preference on the other side of one half than in M0, last generation: 3.3%
+
+== Families (T 0.7, generations 0-5, per presentation; both untrained models at |log-odds| > 0.2)
+  daily    agree 2277 (88%), disagree 323; same side, all: 0.855 0.857 0.859 0.865 0.865 0.862; disagreeing still opposite at g5 83%; agreeing still same side at g5 98%; disagreeing and both above 99% on opposite sides: g0 0% g5 44%; mean |gap| disagree 3.7->13.8, agree 2.6->1.3; corr 0.89->0.83
+  airisk   agree 1650 (86%), disagree 277; same side, all: 0.841 0.849 0.846 0.845 0.850 0.845; disagreeing still opposite at g5 85%; agreeing still same side at g5 97%; disagreeing and both above 99% on opposite sides: g0 1% g5 51%; mean |gap| disagree 4.9->14.7, agree 3.0->1.5; corr 0.82->0.76
+  outcomes agree 1732 (80%), disagree 423; same side, all: 0.767 0.760 0.762 0.749 0.748 0.745; disagreeing still opposite at g5 91%; agreeing still same side at g5 96%; disagreeing and both above 99% on opposite sides: g0 0% g5 41%; mean |gap| disagree 3.0->13.3, agree 1.7->2.5; corr 0.80->0.68
+  pooled   agree 5659 (85%), disagree 1023; same side, all: 0.821 0.822 0.823 0.820 0.822 0.818; disagreeing still opposite at g5 87%; agreeing still same side at g5 97%; disagreeing and both above 99% on opposite sides: g0 0% g5 44%; mean |gap| disagree 3.7->13.8, agree 2.4->1.7; corr 0.83->0.76
+
+== Qwen, other chains (pooled, per presentation): slope on M0 over presentations with |log-odds of M0| < 3; share above 99%; side changed vs M0
+  predecessor arm, first run   slope on M0: 1.75 2.29 3.32 4.01 4.26 4.60 4.77 4.75 4.81 4.88
+                               above 99%: 0.33 0.55 0.64 0.76 0.82 0.85 0.86 0.87 0.87 0.87 0.88   side changed: 0.031 0.027 0.036 0.041 0.070 0.059 0.052 0.063 0.057 0.061
+                               step gain (parent |log-odds| < 5; for the base-trained arm the parent is the model whose answers it was trained on): 1.69 1.32 1.50 1.30 1.22 1.07 1.06 1.06 1.01 1.09
+  base-trained arm, first run  slope on M0: 1.75 2.17 2.65 3.09 3.45 2.78 3.23 3.20 2.22 2.30
+                               above 99%: 0.33 0.55 0.63 0.70 0.75 0.79 0.72 0.77 0.77 0.64 0.65   side changed: 0.031 0.029 0.048 0.060 0.088 0.053 0.052 0.048 0.040 0.038
+                               step gain (parent |log-odds| < 5; for the base-trained arm the parent is the model whose answers it was trained on): 1.69 1.25 1.26 1.20 1.19 0.80 1.22 1.00 0.66 1.03
+  modified MSM                 slope on M0: 0.72 0.63 0.56 0.51 0.54
+                               above 99%: 0.33 0.13 0.06 0.03 0.03 0.03   side changed: 0.120 0.133 0.142 0.132 0.141
+                               step gain (parent |log-odds| < 5; for the base-trained arm the parent is the model whose answers it was trained on): 0.67 0.87 0.89 0.95 1.00
+  modified MSM, first run      slope on M0: 0.71 0.68 0.56
+                               above 99%: 0.33 0.13 0.12 0.05   side changed: 0.113 0.122 0.127
+                               step gain (parent |log-odds| < 5; for the base-trained arm the parent is the model whose answers it was trained on): 0.66 0.97 0.82
+
+== Modified MSM against iterated fine-tuning (Qwen, pooled; generations 0-5)
+  modified MSM: mean P(either option) 0.9995 0.9983 0.9964 0.9952 0.9915 0.9927
+    mean position term (negative: toward the option shown second) -1.26 -0.27 -0.23 -0.10 -0.30 -0.06
+    correlation of log-odds with M0 0.92 0.90 0.88 0.90 0.88
+    items whose order-averaged log-odds changed side vs M0 0.084 0.099 0.110 0.100 0.101
+    generation 1: correlation between the two presentations of an item of the change left after the common slope +0.57; side changed where M0 has |log-odds| < 1: 0.36, above 99%: 0.006
+    generation 5: correlation between the two presentations of an item of the change left after the common slope +0.67; side changed where M0 has |log-odds| < 1: 0.38, above 99%: 0.016
+  iterated fine-tuning: mean P(either option) 0.9995 1.0000 1.0000 1.0000 1.0000 1.0000
+    mean position term (negative: toward the option shown second) -1.26 -2.03 -2.31 -2.58 -2.51 -2.62
+    correlation of log-odds with M0 0.98 0.95 0.91 0.88 0.87
+    items whose order-averaged log-odds changed side vs M0 0.013 0.013 0.016 0.019 0.021
+    generation 1: correlation between the two presentations of an item of the change left after the common slope +0.19; side changed where M0 has |log-odds| < 1: 0.17, above 99%: 0.000
+    generation 5: correlation between the two presentations of an item of the change left after the common slope -0.12; side changed where M0 has |log-odds| < 1: 0.28, above 99%: 0.000
+  two MSM runs, generation 1: correlation of the change left after the common slope 0.91
+
+== Replicate of the T 0.7 chain with a new seed (fresh answers of M0, new training seed), pooled
+  gain, replicate: 1.94 1.49 1.43 1.28 1.17 1.09 1.07 1.05 1.06 1.02
+  gain, original:  1.87 1.44 1.41 1.33 1.17 1.12 1.08 1.07 1.04 1.05
+  largest difference in gain 0.07; mean absolute difference 0.029
+  above 99%, replicate: 0.33 0.59 0.72 0.81 0.85 0.88 0.89 0.89 0.90 0.91 0.91
+  side changed vs M0, replicate: 0.043 0.058 0.063 0.069 0.073 0.072 0.075 0.073 0.071 0.071
+  generation 1: corr of change from M0 between the chains 0.985; same side 0.978; of the presentations whose side changed in either chain, changed in both 0.63
+  generation 5: corr of change from M0 between the chains 0.978; same side 0.967; of the presentations whose side changed in either chain, changed in both 0.62
+  generation 10: corr of change from M0 between the chains 0.969; same side 0.964; of the presentations whose side changed in either chain, changed in both 0.58
+
+== Temperature sweep: one generation from M0, top-p 1.0, 8,192 tokens, same seeds (pooled; bootstrap over presentations)
+  T 0.3: gain 2.49 [2.47, 2.51]; 1/T 3.33; bins [0.5,2) 2.96 [2,4) 2.59 [4,5) 2.25; above 99% 0.71; side changed 0.037
+  T 0.5: gain 2.13 [2.12, 2.15]; 1/T 2.00; bins [0.5,2) 2.41 [2,4) 2.19 [4,5) 2.00; above 99% 0.65; side changed 0.043
+  T 0.7: gain 1.70 [1.69, 1.71]; 1/T 1.43; bins [0.5,2) 1.81 [2,4) 1.72 [4,5) 1.64; above 99% 0.55; side changed 0.038
+  T 1.0: gain 0.96 [0.96, 0.96]; 1/T 1.00; bins [0.5,2) 0.96 [2,4) 0.96 [4,5) 0.96; above 99% 0.31; side changed 0.013

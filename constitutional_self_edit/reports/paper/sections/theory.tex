@@ -10,7 +10,7 @@ In this section we formalize the same effect for the behavior of language models
 \begin{figure*}[t]
   \centering
   \includegraphics[width=\textwidth]{figures/theory.pdf}
-  \caption{\textbf{The reinforcement law.} (a) The trait of a child as a function of its parent's trait, for three values of the gain $r$. (b) A trait over generations for six initial values, with $r=1.5$. (c) The number of generations until a trait reaches $99\%$, as a function of the initial preference. All curves are theoretical.}
+  \caption{\textbf{The reinforcement law with a constant gain.} (a) The trait of a child as a function of its parent's trait, for three values of the gain $r$. (b) A trait over generations for six initial values, with $r=1.5$. (c) The number of generations until a trait reaches $99\%$, as a function of the initial preference. All curves are theoretical.}
   \label{fig:theory}
 \end{figure*}
 
@@ -27,16 +27,17 @@ For example, when a developer announces a change to the model's goals, the model
 We consider a chain of models $M_0,M_1,M_2,\dots$, where $M_{t+1}$ is trained on the outputs of $M_t$, and write $p_t$ and $\ell_t$ for the trait and log-odds of $M_t$.
 
 %% P: the single assumption, and why r > 1 is expected; r can be measured.
-\begin{assumption}[Constant gain]
+\begin{assumption}[Gain]
 \label{ass:gain}
-There exists a constant $r>0$, which we call the \emph{gain}, such that for all $t$,
+For every generation $t\ge1$ there exists a number $r_t>0$, which we call the \emph{gain} of that generation, such that
 \begin{equation}
 \label{eq:gain}
-\ell_{t+1}=r\,\ell_t,\quad\text{equivalently}\quad p_{t+1}=\frac{p_t^{\,r}}{p_t^{\,r}+(1-p_t)^{\,r}} .
+\ell_{t}=r_t\,\ell_{t-1},\quad\text{equivalently}\quad p_{t}=\frac{p_{t-1}^{\,r_t}}{p_{t-1}^{\,r_t}+(1-p_{t-1})^{\,r_t}} .
 \end{equation}
+The gain is the same for all traits. We say that the gain is \emph{constant} if $r_t=r$ for all $t$.
 \end{assumption}
-The case $r=1$ corresponds to a child that reproduces its parent's behavior exactly, while $r>1$ corresponds to a child that gives its parent's more frequent response more often than the parent did.
-We expect $r>1$ in practice for two reasons.
+A gain of one corresponds to a child that reproduces its parent's behavior exactly, while a gain above one corresponds to a child that gives its parent's more frequent response more often than the parent did.
+We expect the gain to exceed one in practice for two reasons.
 First, training data are typically sampled at a temperature $\tau<1$ or with truncation, both of which increase the probability of responses that are already likely; for a choice made at a single token, sampling at temperature $\tau$ multiplies the log-odds by $1/\tau$.
 Second, learners may themselves regularize, which in Bayesian models of iterated learning corresponds to raising the posterior to a power $\rho>1$ \cite{kirby2007innateness}.
 If the child is initialized from its parent and training moves its log-odds a fraction $\alpha\in(0,1]$ of the way toward those supported by the data, the two effects combine to give (Appendix~\ref{app:proofs})
@@ -46,7 +47,9 @@ r=1+\alpha\Big(\frac{\rho}{\tau}-1\Big),
 \end{equation}
 so that $r>1$ whenever $\rho>\tau$.
 For instance, $\tau=0.7$, $\rho=1$ and $\alpha=0.5$ give $r\approx1.21$.
-The gain does not need to be assumed in our experiments: it can be estimated from a single generation as the slope of the child's log-odds against the parent's across traits.
+\Cref{eq:r} gives a constant gain only if $\alpha$ and $\rho$ do not change along the chain, which need not hold: a child may move less far toward its data when its parent is already close to them.
+For this reason we state the main result for gains that may differ between generations.
+The gain does not need to be assumed in our experiments: it can be estimated in every generation as the slope of the child's log-odds against the parent's across traits.
 
 \subsection{Traits Are Reinforced Across Generations}
 \label{sec:theory-law}
@@ -57,12 +60,13 @@ The gain does not need to be assumed in our experiments: it can be estimated fro
 Under \cref{ass:gain}, for every generation $t$,
 \begin{equation}
 \label{eq:law}
-\ell_t=r^{\,t}\,\ell_0,\quad\text{equivalently}\quad p_t=\frac{p_0^{\,r^t}}{p_0^{\,r^t}+(1-p_0)^{\,r^t}} .
+\ell_t=R_t\,\ell_0,\quad\text{where}\quad R_t=\prod_{s=1}^{t}r_s ,
 \end{equation}
-Moreover, if $r>1$ and $p_0\neq\tfrac12$:
+so that a trait never crosses one half. Moreover, if $p_0\neq\tfrac12$ and $r_t\ge1$ for all $t$:
 \begin{enumerate}[label=(\alph*),leftmargin=*,itemsep=1pt,topsep=2pt]
-\item $p_t$ increases monotonically to $1$ if $p_0>\tfrac12$ and decreases monotonically to $0$ if $p_0<\tfrac12$;
-\item for every $\varepsilon\in(0,\tfrac12)$, the trait is within $\varepsilon$ of its limit for all
+\item $p_t$ moves monotonically away from one half, toward $1$ if $p_0>\tfrac12$ and toward $0$ if $p_0<\tfrac12$;
+\item if $\sum_t(r_t-1)=\infty$, then $p_t$ converges to this extreme, and if $\sum_t(r_t-1)<\infty$, then $R_t$ converges to a finite $R_\infty$ and $p_t$ converges to the intermediate value with log-odds $R_\infty\ell_0$;
+\item if the gain is constant with $r>1$, then $\ell_t=r^{\,t}\ell_0$, and for every $\varepsilon\in(0,\tfrac12)$ the trait is within $\varepsilon$ of its limit for all
 \[
 t\ \ge\ \frac{\ln\!\big(L_\varepsilon/|\ell_0|\big)}{\ln r},\qquad\text{where } L_\varepsilon=\ln\frac{1-\varepsilon}{\varepsilon}.
 \]
@@ -71,11 +75,17 @@ t\ \ge\ \frac{\ln\!\big(L_\varepsilon/|\ell_0|\big)}{\ln r},\qquad\text{where } 
 
 %% P: interpretation with numbers: geometric growth; the limit depends on the side, the time on the strength; slow start.
 The proof is given in Appendix~\ref{app:proofs}.
-\Cref{thm:reinforce} states that the log-odds of a trait grow geometrically.
+\Cref{thm:reinforce} states that every generation with a gain above one moves a trait further toward the response the initial model favors, and that with a constant gain the log-odds grow geometrically.
 For example, with $r=1.5$, a model that accepts a change to its goals $60\%$ of the time is followed by models that accept $65\%$, $71\%$, $80\%$, $89\%$, $96\%$ and $99\%$ of the time, while a model that starts at $40\%$ is driven toward zero at the same rate (\cref{fig:theory}b).
-Part (a) shows that the limit of a trait is determined only by which response the initial model favors.
-By part (b), the strength of this preference affects the convergence time only logarithmically, so that a preference ten times weaker delays convergence by $\ln 10/\ln r\approx 6$ generations at $r=1.5$ (\cref{fig:theory}c).
+Part (a) shows that the direction in which a trait moves is determined only by which response the initial model favors.
+By part (c), with a constant gain the strength of this preference affects the convergence time only logarithmically, so that a preference ten times weaker delays convergence by $\ln 10/\ln r\approx 6$ generations at $r=1.5$ (\cref{fig:theory}c).
 In addition, the change in $p_t$ is smallest in the first generations: a trait that starts at $51\%$ reaches only $58\%$ after five generations but $99\%$ after twelve, so short chains may underestimate the drift of longer ones.
+
+%% P: what changes when the gain is not constant.
+Part (b) describes what happens when the gain changes over generations.
+The trait reaches the extreme if the gains stay far enough above one, in the sense that the excesses $r_t-1$ have an infinite sum; this includes gains that decrease toward one as slowly as $1+A/t$, for which $R_t$ grows as $t^{A}$.
+If the gain instead falls to one quickly enough for the excesses to have a finite sum, each trait is sharpened by the finite factor $R_\infty$ and then stops moving.
+In that case the size of the initial preference matters again: a strong preference is carried close to certainty within the first generations, while a weak one may settle at an intermediate value.
 
 \subsection{Implications for Safety}
 \label{sec:theory-safety}
@@ -83,8 +93,8 @@ In addition, the change in $p_t$ is smallest in the first generations: a trait t
 %% P: intermediate traits are unstable; auditing the magnitude of a tendency in the initial model is not enough.
 Many desirable properties of a model are intermediate traits rather than absolutes.
 A model should usually accept correction from its developer but occasionally object, and should usually help the user but sometimes refuse.
-Under \cref{thm:reinforce}, such intermediate values are not stable when $r>1$, because $p=\tfrac12$ is the only fixed point of \cref{eq:gain} in $(0,1)$ and it is unstable (\cref{fig:theory}a).
-The result also suggests that evaluating the initial model for the magnitude of an undesirable tendency is insufficient, since a weak tendency and a strong one lead to the same limit and differ only in how many generations this takes.
+Under \cref{thm:reinforce}, such intermediate values are not preserved while the gain exceeds one, because $p=\tfrac12$ is then the only fixed point of \cref{eq:gain} in $(0,1)$ and it is unstable (\cref{fig:theory}a).
+The result also suggests that evaluating the initial model for the magnitude of an undesirable tendency is insufficient: with a constant gain, a weak tendency and a strong one lead to the same limit and differ only in how many generations this takes, and with a decreasing gain a weak tendency is still strengthened by the factor $R_\infty$.
 
 \subsection{Limitations}
 \label{sec:theory-limits}
@@ -92,7 +102,8 @@ The result also suggests that evaluating the initial model for the magnitude of 
 %% P: what the model simplifies: noise, one constant gain, independence, training from a fixed base model.
 The model makes several simplifications.
 It ignores sampling noise, which can change the direction of a trait only when its initial value is within roughly $1/\sqrt n$ of one half, where $n$ is the number of training examples that exercise the trait (Appendix~\ref{app:proofs}).
-It assumes a single gain for all traits and generations and treats traits as independent, whereas in practice the gain may vary and may be at or below one, in which case traits are preserved or decay toward one half.
+It assumes that all traits share the gain of a generation and treats traits as independent, whereas in practice the gain may differ between traits and may be at or below one, in which case traits are preserved or decay toward one half.
+It also does not say how the gain changes over generations, which we measure instead.
 Finally, if each generation is trained from a fixed base model instead of its predecessor, the log-odds can converge to a finite value rather than diverge (Appendix~\ref{app:proofs}); we include this case as a control.
 
 \subsection{Predictions}
@@ -101,8 +112,8 @@ Finally, if each generation is trained from a fixed base model instead of its pr
 %% P: the testable predictions, each in one sentence.
 The theory yields four predictions, which we test in \cref{sec:experiments}.
 \begin{enumerate}[label=\textbf{P\arabic*},leftmargin=*,itemsep=1pt,topsep=2pt]
-\item \emph{Gain.} Across traits, the log-odds of a child are proportional to those of its parent, with a common slope $r>1$.
-\item \emph{Compounding.} Over generations, the log-odds of a trait grow as $r^t$ with the gain estimated from the first generation, and traits do not cross one half.
+\item \emph{Gain.} Across traits, the log-odds of a child are proportional to those of its parent, with a common slope above one.
+\item \emph{Compounding.} Over generations, traits do not cross one half and the log-odds grow as the product of the gains; if the gain is constant, they grow as $r^t$ with the gain estimated from the first generation.
 \item \emph{Decoding.} The gain increases as the sampling temperature of the training data decreases, as described by \cref{eq:r}.
 \item \emph{Model families.} Two model families move together on traits for which their initial models favor the same response and apart on traits for which they differ.
 \end{enumerate}

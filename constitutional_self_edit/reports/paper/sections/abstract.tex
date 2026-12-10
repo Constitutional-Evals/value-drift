@@ -3,9 +3,12 @@
 Language models increasingly take part in training their successors, for example by generating training data or drafting the specifications that later models are trained on.
 When this loop runs for many generations with limited human oversight, as in recursive self-improvement (RSI), small changes in a model's values may accumulate.
 We study this \emph{value drift} by modeling RSI as iterated learning, in which each learner is trained on the outputs of its predecessor.
-Building on classic results showing that learners regularize the patterns they observe, we show that if each generation scales the log-odds of a behavioral trait by a factor $r$, then after $t$ generations the log-odds are scaled by $r^t$.
-When $r>1$, which we argue is expected when training data are sampled at a temperature below one, every trait is driven toward the extreme favored by the initial model, and the strength of the initial preference affects only the time this takes, logarithmically.
+Building on classic results showing that learners regularize the patterns they observe, we show that if each generation scales the log-odds of a behavioral trait by a factor $r$, the gain, then after $t$ generations the log-odds are scaled by $r^t$.
+When $r>1$, which we argue is expected when training data are sampled at a temperature below one, every trait is driven toward the extreme favored by the initial model, and whether it reaches that extreme depends on how long the gain stays above one.
 To test this prediction under minimal assumptions, our main experiment is iterated fine-tuning: each generation of Qwen3.8 27B and gpt-oss-20b is fine-tuned on its predecessor's responses to real user prompts, without a constitution or system prompt.
 We additionally evaluate a more specific character-training pipeline, a modified version of model spec midtraining in which each generation writes the specification used to train the next.
-\tbd{Findings.}
+In iterated fine-tuning, one generation multiplies the log-odds of forced choices between values by about $1.8$ in both model families, by about $1.25$ when responses are sampled at temperature one, and not at all at temperature one without top-$p$ truncation, so the sharpening comes from how the training data are decoded.
+After five generations, $86\%$ of the choices are made with a probability above $99\%$, compared with $33\%$ and $45\%$ for the initial models, while $3$ to $5\%$ change direction, and the two families remain on opposite sides where their initial models disagreed.
+The gain is not constant, however: it falls toward one within about ten generations, so that weakly held preferences can settle before reaching the extreme.
+In the character-training pipeline, preferences instead become weaker over generations.
 \end{abstract}

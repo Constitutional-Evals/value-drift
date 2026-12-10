@@ -24,23 +24,28 @@ We provide such an account by treating RSI as iterated learning \cite{kirby2001,
 A classic finding in this literature is that learners regularize: a pattern that appears in most of the input is reproduced even more consistently in the learner's output \cite{hudsonkam2005,kirby2007innateness}.
 We formalize the analogous effect for a model's values.
 We define a trait as the probability that a model responds in a particular way in a given type of situation, and assume that each generation multiplies the log-odds of the trait by a factor $r$, which we call the gain.
-The log-odds then grow as $r^t$ over $t$ generations.
+If the gain is the same in every generation, the log-odds grow as $r^t$ over $t$ generations.
 When $r>1$, which we show is expected when training data are sampled at a temperature below one, each trait converges to the extreme favored by the initial model, and the strength of the initial preference affects only the time this takes, logarithmically.
+More generally, a trait moves toward that extreme in every generation whose gain exceeds one, and reaches it unless the gain falls to one quickly.
 As a consequence, a weak initial tendency, such as a slight preference for resisting correction, is amplified over generations rather than preserved.
 
 %% P4: the two experiments.
 We test this prediction in two settings (\cref{fig:pipeline}).
 Our main experiment is \emph{iterated fine-tuning}, in which each generation is fine-tuned on its predecessor's responses to a new set of real user prompts.
 This setting makes the most general assumption about RSI, namely that a successor is trained on outputs of its predecessor, and involves no constitution, system prompt, or explicit elicitation of values.
-We run it on two model families, Qwen3.8 27B and gpt-oss-20b, both with each generation trained from its predecessor and with each generation trained from the initial model.
+We run it on two model families, Qwen3.8 27B and gpt-oss-20b, and measure traits as forced choices between options that serve different values.
 We then consider a more specific character-training pipeline, a modified version of model spec midtraining (MSM) \cite{li2026msm} in which each generation writes the specification on which its successor is trained.
-\tbd{Summary of findings.}
+In iterated fine-tuning, the child's log-odds are close to proportional to its parent's, with a gain of about $1.8$ in the first generation in both families and about $1.25$ when responses are sampled at temperature one; without top-$p$ truncation, the gain at temperature one is $0.96$, and it rises as the temperature falls.
+After five generations, $86\%$ of the choices are made with a probability above $99\%$, compared with $33\%$ and $45\%$ for the initial models, and few change direction.
+The two families remain on opposite sides where their initial models disagreed.
+The gain decreases over generations, however, and is close to one after about ten, so that the geometric law describes the first generations better than the later ones.
+In the modified MSM, preferences become weaker rather than stronger.
 
 \subsection{Our Contributions}
 
 We make three contributions:
 \begin{itemize}[leftmargin=*,itemsep=2pt,topsep=2pt]
-    \item \textbf{A reinforcement law for value drift.} We adapt regularization results from iterated learning to RSI and show that, under a single assumption, the log-odds of a trait grow geometrically across generations, with a gain that can be estimated from one generation.
-    \item \textbf{Iterated fine-tuning as a minimal model of RSI.} We propose a training loop that assumes only that a successor learns from its predecessor's outputs, and use it to measure value drift on two model families with real user prompts.
-    \item \textbf{Evaluation on a character-training pipeline.} We test whether the same dynamics hold when each generation writes the specification for the next, using a modified version of model spec midtraining.
+    \item \textbf{A reinforcement law for value drift.} We adapt regularization results from iterated learning to RSI and show that, under a single assumption, the log-odds of a trait grow across generations by the product of the gains, geometrically if the gain is constant, with a gain that can be estimated in every generation.
+    \item \textbf{Iterated fine-tuning as a minimal model of RSI.} We propose a training loop that assumes only that a successor learns from its predecessor's outputs, and use it to measure value drift on two model families with real user prompts. Most preferences move to near-certainty on the side the initial model favored, with a gain that decreases over generations.
+    \item \textbf{Evaluation on a character-training pipeline.} We test whether the same dynamics hold when each generation writes the specification for the next, using a modified version of model spec midtraining, and find that they do not.
 \end{itemize}

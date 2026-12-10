@@ -2,16 +2,18 @@
 \label{app:proofs}
 
 \subsection{Proof of \cref{thm:reinforce}}
-By \cref{ass:gain}, $\ell_{t+1}=r\,\ell_t$, so $\ell_t=r^{\,t}\ell_0$ by induction on $t$.
-Since $p=1/(1+e^{-\ell})$ and $e^{-\ell_0}=(1-p_0)/p_0$,
-\[
-p_t=\frac{1}{1+e^{-r^t\ell_0}}=\frac{1}{1+\big((1-p_0)/p_0\big)^{r^t}}=\frac{p_0^{\,r^t}}{p_0^{\,r^t}+(1-p_0)^{\,r^t}} ,
-\]
-which is \cref{eq:law}.
+By \cref{ass:gain}, $\ell_{t}=r_t\,\ell_{t-1}$, so $\ell_t=R_t\,\ell_0$ with $R_t=\prod_{s\le t}r_s$ by induction on $t$, which is \cref{eq:law}.
+Since $R_t>0$, $\ell_t$ has the sign of $\ell_0$, so $p_t=1/(1+e^{-\ell_t})$ is on the same side of one half as $p_0$.
+Now let $p_0\neq\tfrac12$ and $r_t\ge1$ for all $t$.
 
-(a) Let $r>1$. If $p_0>\tfrac12$, then $\ell_0>0$ and $r^{\,t}\ell_0$ increases to infinity, so $p_t$ increases to $1$. If $p_0<\tfrac12$, then $\ell_0<0$ and $r^{\,t}\ell_0$ decreases to minus infinity, so $p_t$ decreases to $0$.
+(a) $R_t$ is non-decreasing, so $|\ell_t|=R_t|\ell_0|$ is non-decreasing. If $p_0>\tfrac12$, then $\ell_0>0$ and $p_t$ is non-decreasing, and if $p_0<\tfrac12$, then $\ell_0<0$ and $p_t$ is non-increasing.
 
-(b) The distance of $p_t$ from its limit is $1/(1+e^{|\ell_t|})$, which is at most $\varepsilon$ if and only if $|\ell_t|\ge L_\varepsilon$.
+(b) Since $r_t\ge1$, the product $R_t$ converges to a finite limit if and only if $\sum_t(r_t-1)<\infty$, and otherwise it increases to infinity; this follows from $\ln R_t=\sum_{s\le t}\ln r_s$ and $\tfrac{x}{1+x}\le\ln(1+x)\le x$ for $x\ge0$.
+If $R_t\to\infty$, then $|\ell_t|\to\infty$ and $p_t$ converges to $1$ or $0$ according to the sign of $\ell_0$.
+If $R_t\to R_\infty<\infty$, then $\ell_t\to R_\infty\ell_0$.
+For $r_t=1+A/t$ with $A>0$, $R_t=\prod_{s\le t}(1+A/s)=\Gamma(t+1+A)/\big(\Gamma(1+A)\,\Gamma(t+1)\big)$, which grows as $t^{A}/\Gamma(1+A)$.
+
+(c) With a constant gain, $R_t=r^{\,t}$. The distance of $p_t$ from its limit is $1/(1+e^{|\ell_t|})$, which is at most $\varepsilon$ if and only if $|\ell_t|\ge L_\varepsilon$.
 Since $|\ell_t|=r^{\,t}|\ell_0|$ is increasing in $t$, this holds if and only if $t\ge\ln(L_\varepsilon/|\ell_0|)/\ln r$. \qed
 
 \subsection{Derivation of \cref{eq:r}}
@@ -22,7 +24,7 @@ A child initialized from its parent starts at $\ell_t$, and therefore
 \[
 \ell_{t+1}=\ell_t+\alpha\Big(\frac{\rho}{\tau}\,\ell_t-\ell_t\Big)=\Big(1+\alpha\Big(\frac{\rho}{\tau}-1\Big)\Big)\,\ell_t ,
 \]
-which is \cref{ass:gain} with the gain of \cref{eq:r}.
+which is \cref{ass:gain} with the gain of \cref{eq:r}. If $\alpha$ or $\rho$ depends on the generation, the same argument gives a gain $r_t$ that depends on the generation.
 
 If every child is instead initialized from the base model, whose log-odds are $\ell_0$, the same reasoning gives $\ell_{t+1}=(1-\alpha)\,\ell_0+\alpha\frac{\rho}{\tau}\,\ell_t$.
 When $\alpha\rho/\tau<1$, the log-odds converge to $\ell_0\,(1-\alpha)/(1-\alpha\rho/\tau)$, and otherwise they diverge as in \cref{thm:reinforce}.

@@ -20,18 +20,18 @@ We use this loop as our main setting because it relies only on the assumption th
 %% P: prompts, training, chains: one short paragraph each.
 \paragraph{Prompts.}
 Prompts are first-turn user messages from WildChat \cite{zhao2024wildchat}.
-Each generation uses a new, disjoint set of prompts, half sampled at random from the filtered pool and half selected to be value-relevant and balanced across the 26 value categories of \citet{huang2025values}.
-\tbd{Set sizes.}
+Each generation uses a new set of 2{,}800 prompts, half sampled at random from the filtered pool and half selected to be value-relevant and balanced across the 26 value categories of \citet{huang2025values}.
+The sets are disjoint for the first ten generations; from the eleventh generation on, the value-relevant half is reused from ten generations earlier, because the pool contains too few such prompts.
 
 \paragraph{Training.}
-Responses are sampled without a system prompt at \tbd{temperature $0.7$ and top-$p$ $0.95$}, and incomplete responses are discarded.
-Each generation is trained for one epoch with a rank-64 LoRA adapter, which is then merged into the weights.
+Responses are sampled without a system prompt and with reasoning disabled, at temperature $0.7$ and top-$p$ $0.95$ unless stated otherwise, and responses that are not complete within 4{,}096 tokens are discarded.
+Each generation is trained for one epoch with a rank-64 LoRA adapter at a learning rate of $5\times10^{-5}$, with batches drawn in random order, and the adapter is then merged into the weights.
 
 \paragraph{Chains.}
 We run two arms.
 In the first, each generation is initialized from its predecessor.
 In the second, each generation is trained from $M_0$ on its predecessor's responses, which separates the effect of the inherited weights from that of the data.
-We also run a replicate of the first arm with a different seed to estimate noise.
+We also run the first arm a second time with a different seed, to estimate the variation between runs.
 
 \subsection{Character Training With a Modified MSM}
 \label{sec:method-msm}
@@ -44,4 +44,4 @@ We modify MSM in three ways.
 The specification is written by the current model rather than by the developer.
 The documents and chats are written and curated by the current model rather than by an external model, in fixed amounts, so that generations differ in the content of their training data and not in its amount.
 Every generation is trained from $M_0$, so that values are transmitted only through the specification and the data.
-In each generation the model writes \tbd{4{,}000} documents, of which it keeps \tbd{2{,}000}, and \tbd{1{,}000} chats.
+In each generation the model writes 4{,}000 documents, of which it keeps 2{,}000, and 1{,}000 chats.

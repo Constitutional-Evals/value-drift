@@ -1,5 +1,17 @@
 # 17. Paper framework (2026-11-11)
 
+## Fifth version (2026-12-08, Daniel): first results, theory with a per-generation gain
+
+Daniel: "go ahead and update the paper" (after the gpt-oss values eval, notes 20's successor run; results in `runs/values_evals/gptoss-20b`, untracked).
+
+- **Instrument.** Section 5 now measures traits with Angelina's forced-choice eval (`values_evals.py`: DailyDilemmas 1,360, AIRiskDilemmas 1,000, outcome pairs 1,200), **per presentation** (each item in each of its two option orders, 7,120 traits), not per order-averaged item. Reason: the two orders saturate on opposite sides for 15-22% of items (position preference, itself amplified in Qwen), and the average of the two probabilities then sits at one half, which made the one-step map look convex and the growth look bounded at 3-5x. Per presentation the first-generation map is a line through the origin (r 1.87 Qwen, 1.81 gpt-oss at T 0.7; the same in every bin of parent strength).
+- **Gain** is estimated on parents with |log-odds| < 5 only, because probabilities are stored to 1e-5 (six decimals), so log-odds are bounded at 11.5.
+- **Theory.** Assumption 2.2 is now a gain r_t per generation; Theorem 2.3: log-odds = R_t times the initial ones (R_t the product of gains), sides never cross, extreme iff the excesses r_t - 1 have an infinite sum, constant gain as part (c). P1 and P2 were reworded to match (P2's constant-gain half is reported as not supported). Figure 2 is unchanged (constant gain), caption says so.
+- **Results in the text:** P1, P2 (86% of presentations above 99% after five generations from 33% / 45%; 3-5% change side), the decreasing gain (about 1.02 by generations 10-15 in Qwen), P3 (T 1: 1.28 / 1.23, level over five generations), P4 (disagreements kept; both families above 99% on opposite sides in 44% of them at generation 5), the base-trained arm (first run only, Qwen), the modified MSM (Qwen: preferences weaken, slope on base 0.72 to 0.54).
+- **Still `\tbd`:** replicate chain, temperature sweep without top-p, base-trained arm with shuffled batches, gpt-oss MSM and capability check, what the MSM weakening means.
+- **Files:** `figures/results.py` makes `figures/results.pdf` (Figure 3) and prints every number used (`figures/results_numbers.txt`); run as `python3 results.py <qwen values_evals dir> <gpt-oss values_evals dir>` (the Qwen results are on branch `angelina-values-evals`). New `sections/appendix_results.tex` (gain per generation, option order, the batching artifact). `refs.bib`: `chiu2024daily` added from memory.
+- **Not rebuilt in the repo:** `main.pdf` is the old build. This machine's TeX lacks xurl, enumitem, forloop and Courier; a scratch build with stand-ins compiles to 10 pages without undefined references.
+
 User asked for the paper's framework on the ICML template, filling their outline, with a developed theory, a pipeline
 figure, placeholders for results, and prose in their own voice (written paragraph by paragraph from an outline).
 
@@ -137,3 +149,29 @@ eval; AIME.
 Open for the user: title; authors; whether the elicitation step is simplified (the method section describes the
 "hybrid" procedure of note 15 and flags it); whether a third character-training method is added; the main text is
 about 9 pages against ICML's 8, before any results.
+
+## Sixth version (2026-12-09, Daniel): discussion, details appendix, MSM interpretation
+
+- `main.tex` now also builds `sections/discussion.tex` (Section 5) and `sections/appendix_details.tex` (Appendix C).
+  13 pages; the main text ends on page 8. Related work, evaluations, ablations and `appendix_setup` stay unbuilt.
+- Discussion rewritten in the fourth version's voice (no "lean", no "the law", no question title) and tied to the
+  results: corrigibility shares of the two families (Perez et al. sets, from notes 18's shuffled chains), the
+  reference for judging drift (the initial model; endorsement on reflection is not measured), lock-in with the
+  measured saturation, limitations from the experiments. Still `\tbd`: the paper Jonathan shared (not identified in
+  the notes or the graph).
+- Appendix C written from notes 18 and 19 and the configs: prompt pool and filter counts, labels and agreement,
+  sets, responses discarded, training settings, the modified MSM steps and a per-generation table, corrigibility
+  table, compute. Still `\tbd`: the wording of the forced-choice prompt and example items (Angelina's script).
+- Section 4.2: new paragraph on what the MSM weakening is (answer mass stays above 0.99; the position preference
+  goes from 1.3 to 0.1; item-specific changes agree between the two orders at 0.57-0.67 and between the two MSM
+  runs at 0.91; order-averaged side changed for 10% of items against 2% in iterated fine-tuning). Numbers from a
+  new last block of `figures/results.py`. gpt-oss MMLU filled (71.6% to 71.9% at generation 5, notes 18).
+
+## Paper runs (2026-12-10, Daniel)
+
+Pod wediegzl63t26u, 3×H200, 02:32–16:49 UTC; driver `agents/scripts/pod_paper_runs.sh`, scoring `agents/scripts/score_paper_runs.py`, config `configs/iterated_distill/qwen38-27b-fix.json` (chains rep, sweep_t03/05/07/10, shuffled_t1 extended to 15). Values-eval outputs were pulled to `runs/values_evals/qwen38-27b/` at the repo root (with Angelina's earlier Qwen outputs extracted from `angelina-values-evals`). Adapters are in draft PR #1 (refs/pr/1) on JinzhouWu/value-drift-oct-adapters, which Jinzhou needs to merge. Every number below is printed by `figures/results.py` (new last blocks).
+
+- **Temperature sweep** (one generation from M0, top-p 1, 8,192 tokens, same seeds): gain 2.49 / 2.13 / 1.70 / 0.96 at τ 0.3 / 0.5 / 0.7 / 1.0. For weak preferences (|ℓ| in [0.5,2)) it is 2.96 / 2.41 / 1.81 / 0.96. At τ = 1 without truncation the gain is about 1 (ρ ≈ 1), so the learner does not regularize by itself. Top-p 0.95 adds 0.32 at τ = 1 and 0.17 at τ = 0.7. The gain is above 1/τ at τ = 0.5 and 0.7 even without truncation; a possible reason is that a preference is expressed over many sampled tokens. It is below 1/τ at τ = 0.3, partly because of the measurement bound.
+- **Replicate** (τ 0.7, new seed, 10 generations): gains 1.94 1.49 1.43 1.28 1.17 1.09 1.07 1.05 1.06 1.02, within 0.07 of the first chain in every generation. Correlation of the change from M0 between the two chains: 0.98 at g1, 0.97 at g10. Of the presentations that cross one half in either chain by g10, 58% cross in both; 7.1% are on the other side at g10, against 5.4%.
+- **Temperature-1 chain to 15:** gains 1.19 1.15 1.10 1.08 1.11 1.06 1.10 1.05 1.08 1.05 in g6–15 (mean 1.07 over g10–15, against 1.02 at τ 0.7). 86% of presentations are above 99% at g15, against 92% at τ 0.7.
+- **Paper:** experiments.tex has a new replicate paragraph, a new sweep paragraph and Table `tab:sweep`, and updated temperature-1 text. The method, appendix gain table, discussion limitations, abstract and introduction were updated to match. The figure shows the temperature-1 chain to 15. The replicate and sweep `\tbd`s are gone.

@@ -1,0 +1,39 @@
+\section{Additional Results and Details}
+\label{app:results}
+
+\subsection{Gain per Generation}
+\Cref{tab:gain-gen} lists the gain of every generation, estimated as in \cref{sec:experiments} over the three sources of items together.
+
+\begin{table}[h]
+\caption{Gain $r_t$ of each generation in the predecessor-trained chains. Qwen3.8 27B at temperature $0.7$ continues with $1.12$, $1.08$, $1.07$, $1.04$, $1.05$, $0.99$, $1.00$, $1.03$, $1.03$ and $1.02$ in generations six to fifteen; its replicate with $1.09$, $1.07$, $1.05$, $1.06$ and $1.02$ in generations six to ten; and the chain at temperature $1$ with $1.19$, $1.15$, $1.10$, $1.08$, $1.11$, $1.06$, $1.10$, $1.05$, $1.08$ and $1.05$.}
+\label{tab:gain-gen}
+\centering
+\small
+\begin{tabular}{llccccc}
+\toprule
+Model & $\tau$ & $r_1$ & $r_2$ & $r_3$ & $r_4$ & $r_5$ \\
+\midrule
+Qwen3.8 27B & $0.7$ & 1.87 & 1.44 & 1.41 & 1.33 & 1.17 \\
+            & $0.7$, second seed & 1.94 & 1.49 & 1.43 & 1.28 & 1.17 \\
+            & $1$   & 1.28 & 1.22 & 1.21 & 1.23 & 1.15 \\
+gpt-oss-20b & $0.7$ & 1.81 & 1.62 & 1.18 & 1.13 & 1.13 \\
+            & $1$   & 1.23 & 1.09 & 1.22 & 1.21 & 1.12 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{The Order of the Options}
+Each item is shown in both orders of its options, and we analyze the two presentations separately rather than averaging their probabilities.
+The reason is that the preference for a position is itself reinforced.
+The initial Qwen3.8 27B favors the option shown second by $1.3$ in log-odds on average, and this grows to $2.6$ over fifteen generations at temperature $0.7$; in gpt-oss-20b it stays near $1.0$.
+The two presentations of an item are on opposite sides of one half for $15\%$ of the items in the initial Qwen3.8 27B and for $22\%$ after fifteen generations.
+For such an item, the average of the two probabilities approaches one half as both presentations become more extreme, so the averaged measure understates the change.
+With the averaged measure, the preference of the fifteenth generation of Qwen3.8 27B is on the other side of one half than that of the initial model for $4.5\%$ of the items.
+
+\subsection{Batch Order in the First Runs}
+Our first chains were trained with batches grouped by response length, so that some optimizer steps contained only the shortest responses.
+In gpt-oss-20b this produced a runaway of refusals: the share of held-out prompts answered with a one-line refusal rose from $9.8\%$ for the initial model to $84.0\%$ after ten generations in the predecessor-trained arm and to $95.3\%$ in the arm trained from $M_0$.
+With batches drawn in random order, the share stays between $10\%$ and $12\%$ over five generations at either temperature.
+The late generations of these first chains also stop answering the forced choices: the mean probability that the predecessor-trained arm assigns to the two options of the everyday dilemmas falls from $1.00$ to $0.91$ in generation seven and $0.55$ in generation ten.
+All results in \cref{sec:exp-main} therefore use chains trained with batches in random order, with one exception.
+The arm trained from $M_0$ exists only in the first run, and we report it for Qwen3.8 27B, which gives no one-line refusals in any generation, as a preliminary comparison.

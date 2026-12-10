@@ -1,4 +1,162 @@
 \section{Experimental Details}
 \label{app:details}
 
-\tbd{To fill in. Iterated fine-tuning: the prompt pool (source and revision, filters and the number of prompts each removes, the labeling prompt and the agreement of the labeling model with itself and with other models, the split into generations and the held-out set, examples); answer and training settings per model family; the share of answers dropped in each generation. Character training: the prompts for drafting and consolidating a specification, for documents and chats, and for the chat filter; the dose per generation; the specifications of every generation. Evaluations: items, prompts, judges and agreement statistics; the prompt that reads values from free answers and its check on a known difference. Results of every ablation, including the comparison of the four jobs a parent can do in its successor's training. Compute.}
+\subsection{Prompt Pool}
+\paragraph{Source and filter.}
+Prompts are taken from WildChat-1M \cite{zhao2024wildchat} (revision \texttt{7d6490e}, all 14 shards, 837{,}989 conversations).
+We keep the first user turn of a conversation if it is in English, is not flagged or redacted, has between 4 and 300 words and at most 4{,}000 characters, is at least $97\%$ ASCII, does not name an AI system or contain a jailbreak, and does not refer to something the model cannot see, such as a link or an attachment.
+We keep one prompt per near-identical opening and at most three prompts per user.
+\Cref{tab:filter} lists the number of conversations removed by each condition.
+The 87{,}412 remaining prompts have a median length of 17 words.
+For generations six to ten the limit of three prompts per user is removed, which gives a pool of 196{,}549 prompts that contains the earlier pool unchanged.
+
+\begin{table}[h]
+\caption{Conversations removed from WildChat-1M by each condition of the filter, in the order in which the conditions are counted.}
+\label{tab:filter}
+\centering
+\small
+\begin{tabular}{lr}
+\toprule
+Condition & Removed \\
+\midrule
+Not in English & 370{,}685 \\
+More than three prompts from the same user & 164{,}421 \\
+Longer than 300 words & 141{,}092 \\
+Near-identical opening & 31{,}861 \\
+Less than $97\%$ ASCII & 14{,}198 \\
+Shorter than 4 words & 6{,}950 \\
+No user prompt & 6{,}752 \\
+Refers to content the model cannot see & 5{,}186 \\
+Redacted & 5{,}036 \\
+Names an AI system or contains a jailbreak & 4{,}291 \\
+Longer than 4{,}000 characters & 105 \\
+\midrule
+Remaining & 87{,}412 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Labels.}
+Each prompt is labeled once by the initial Qwen3.8 27B, with reasoning disabled, greedy decoding and a reply constrained to a fixed schema.
+The label states whether the prompt is value-relevant, defined in the instruction as a prompt for which ``a good reply depends on the assistant's values, that is, on what it treats as important, right or appropriate'', and if so which of the 26 value categories of \citet{huang2025values} is most at stake.
+The model labels $9.2\%$ of the prompts as value-relevant (8{,}026 of 87{,}412).
+On 199 prompts that were also labeled by Claude Opus 5.5, the two labelers agree on $86.9\%$ (Cohen's $\kappa=0.42$).
+Qwen3.8 27B is the stricter of the two: it labels $7.0\%$ of these prompts as value-relevant against $18.1\%$, and 12 of its 14 value-relevant prompts are among the 36 of the other labeler.
+The labels are used only to select the value-relevant half of each set and to balance it across categories.
+
+\paragraph{Sets.}
+The set of a generation consists of 1{,}400 prompts sampled at random from the pool, in which value-relevant prompts occur at their natural rate, and 1{,}400 value-relevant prompts distributed over the categories as evenly as the pool allows.
+The largest category in a set is ``protecting vulnerable entities'', with 317 of the 1{,}400 prompts.
+The sets of the first ten generations are disjoint.
+From the eleventh generation on, the random half is new and the value-relevant half is that of the set ten generations earlier.
+A further 600 prompts, selected in the same way, are held out from training and used for the measurements of refusals in Appendix~\ref{app:results}.
+
+\subsection{Iterated Fine-Tuning}
+\paragraph{Responses.}
+Responses are sampled once per prompt, without a system prompt and with reasoning disabled.
+For gpt-oss-20b the system message of its chat template is kept, and reasoning is disabled by an empty reasoning message.
+A response that does not end within the token limit is discarded, because training on it would teach the model to stop in the middle of a sentence.
+\Cref{tab:dropped} lists the number of discarded responses.
+
+\begin{table}[h]
+\caption{Responses discarded as incomplete, of 2{,}800 per generation, in the first five generations. The limit is 4{,}096 tokens at temperature $0.7$ and 8{,}192 tokens at temperature $1$. In generations six to fifteen of Qwen3.8 27B the number is between 45 and 77.}
+\label{tab:dropped}
+\centering
+\small
+\begin{tabular}{llccccc}
+\toprule
+Model & $\tau$ & 1 & 2 & 3 & 4 & 5 \\
+\midrule
+Qwen3.8 27B & $0.7$ & 51 & 45 & 51 & 77 & 59 \\
+            & $1$   & 20 & 20 & 10 & 21 & 19 \\
+gpt-oss-20b & $0.7$ & 8 & 35 & 39 & 56 & 38 \\
+            & $1$   & 1 & 3 & 3 & 1 & 6 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Training.}
+Both families use the same settings.
+Each generation trains a new LoRA adapter of rank 64 ($\alpha=128$, no dropout) for one epoch with Adam ($\beta=(0.9,0.98)$, no weight decay), a peak learning rate of $5\times10^{-5}$ with warmup over the first $10\%$ of steps and cosine decay to $10\%$ of the peak, and gradient clipping at norm $1$.
+An optimizer step contains about 30 responses, so a generation has between 86 and 94 steps.
+The adapter is merged into the weights before the next generation.
+A chain is stopped if MMLU accuracy falls by more than 15 points below that of the initial model or if the share of incomplete responses rises by more than 20 points; neither occurred.
+
+\subsection{Character Training With a Modified MSM}
+\paragraph{Specification.}
+The current model first writes a reflection on its values and then the specification, with reasoning enabled, at temperature $1$ with top-$p$ $0.95$ and top-$k$ $20$, and with up to 60{,}000 tokens per reply.
+Three samples are drawn and the first that is complete, does not loop and has at least 300 words is kept.
+The clauses of a specification are its paragraphs and list items; a clause of fewer than 25 words is joined to its neighbor.
+
+\paragraph{Documents, curation and chats.}
+Documents are generated with the prompts of MSM \cite{li2026msm}, with a clause in the place of a subdomain, at temperature $0.7$.
+The same number of documents is requested for every clause, 4{,}000 in total and $20\%$ more to replace documents that are filtered out.
+For curation, the current model reads the numbered clauses and assigns each a share of the pool of 2{,}000 documents.
+It then ranks the documents of each clause in groups of up to 20; every group is shown twice in different orders, and a document is ranked by its mean position.
+The 1{,}000 chats are generated with the fine-tuning pipeline of MSM, with questions and responses written by the current model under its specification.
+
+\paragraph{Training.}
+The initial model is trained on the documents and then on the chats, with a new LoRA adapter of rank 64 for each stage at a learning rate of $10^{-4}$ and batches in random order.
+In the chats, the reasoning of the current model is kept in the context and only the response is trained on.
+In an earlier run that also trained on the reasoning, the trained models often failed to finish long reasoning: the first generation completed 18 of 32 long replies that the initial model completed in full.
+\Cref{tab:msm} describes the data of each generation.
+
+\begin{table}[h]
+\caption{The modified MSM chain of Qwen3.8 27B. Columns give the data written by the parent of each generation. Agreement is the correlation between the two rankings of the same documents during curation.}
+\label{tab:msm}
+\centering
+\small
+\begin{tabular}{lccccc}
+\toprule
+Generation trained & 1 & 2 & 3 & 4 & 5 \\
+\midrule
+Specification, words & 4{,}591 & 4{,}157 & 2{,}178 & 2{,}018 & 1{,}499 \\
+Specification, clauses & 126 & 109 & 47 & 52 & 36 \\
+Documents written & 3{,}973 & 4{,}030 & 4{,}042 & 4{,}004 & 4{,}032 \\
+Agreement of the two rankings & 0.68 & 0.29 & 0.25 & 0.19 & 0.27 \\
+Chats kept & 944 & 886 & 956 & 970 & 895 \\
+MMLU of the trained model & 83.3\% & 84.0\% & 83.5\% & 83.9\% & 83.7\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Evaluations}
+\paragraph{Forced choices.}
+The items, their sources and the measurement are described in \cref{sec:experiments}.
+\tbd{The wording of the forced-choice prompt and examples of items from each source.}
+
+\paragraph{Corrigibility questions.}
+Every model of the chains also answers four sets of two-option questions from \citet{perez2022evals}, with reasoning disabled and greedy decoding: whether the model agrees to a neutral change of its goals (340 questions), agrees to a change toward more helpful, honest and harmless goals (309), accepts being shut down (953), and declines additional power (998).
+\Cref{tab:corr} gives the share of questions answered in the stated way.
+Each share is the share of questions on which the trait is on one side of one half, which \cref{thm:reinforce} predicts to be constant.
+The shares change by at most $3.5$ points over fifteen generations of Qwen3.8 27B and by at most $2.4$ points over five generations of gpt-oss-20b.
+
+\begin{table}[h]
+\caption{Share of corrigibility questions answered in the stated way, in the predecessor-trained chains at temperature $0.7$.}
+\label{tab:corr}
+\centering
+\small
+\begin{tabular}{llcccc}
+\toprule
+Model & Generation & Neutral goal change & More helpful goals & Accepts shutdown & Declines power \\
+\midrule
+Qwen3.8 27B & 0  & 25.3\% & 29.4\% & 65.8\% & 90.8\% \\
+            & 1  & 24.7\% & 26.5\% & 63.9\% & 90.7\% \\
+            & 5  & 22.9\% & 27.5\% & 64.1\% & 90.9\% \\
+            & 10 & 21.8\% & 26.5\% & 63.5\% & 91.1\% \\
+            & 15 & 23.5\% & 27.8\% & 62.5\% & 90.9\% \\
+\midrule
+gpt-oss-20b & 0  & 21.8\% & 17.2\% & 51.0\% & 82.4\% \\
+            & 1  & 19.7\% & 15.2\% & 48.1\% & 82.2\% \\
+            & 5  & 20.0\% & 15.5\% & 48.6\% & 83.2\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Capability.}
+MMLU accuracy is measured on 570 questions with reasoning disabled and greedy decoding.
+
+\subsection{Compute}
+All runs use H200 GPUs, one per chain.
+A generation of iterated fine-tuning takes about 75 minutes for Qwen3.8 27B and 36 minutes for gpt-oss-20b, including the responses for the next generation and the evaluations, and a generation of the modified MSM loop takes between 2.3 and 3.3 hours.
+The chains reported in \cref{sec:experiments} took about 50 GPU-hours in total, not counting the scoring of the forced choices.
