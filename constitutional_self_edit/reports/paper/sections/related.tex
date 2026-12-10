@@ -43,17 +43,17 @@ We use MSM as the training step of a loop in which the model writes it.
 \paragraph{Measuring values.}
 Values have been read from real conversations \cite{huang2025values}, from preferences over outcomes \cite{mazeika2025utility}, and from dilemmas that set values against each other \cite{chiu2025litmus}, and principles can be inferred from a model's choices \cite{findeis2025icai}.
 Several studies find that what models say they value differs from how they act \cite{statedrevealed1,statedrevealed2}.
-We therefore measure traits by behavior on fixed test items, and use the value categories of \citet{huang2025values} both to choose prompts and to read the values a model's answers show.
+We therefore measure traits by choices on fixed items that set values against each other, and use the value categories of \citet{huang2025values} to choose the training prompts.
 
 %% P: the stress tests we borrow.
 \paragraph{Misaligned models.}
 Models can fake alignment to avoid being retrained \cite{greenblatt2024faking}, narrow fine-tuning can produce broad misalignment \cite{betley2025emergent}, and misalignment can arise from reward hacking in realistic training environments \cite{rewardhack2025}.
 AuditBench provides models with implanted hidden behaviors \cite{auditbench}, and \citet{rewardseeker} train a reward seeker, a model that takes harmful actions to satisfy its grader while looking aligned when no reward is at stake.
-We use such models as the first model of a chain.
+Starting a chain from such a model would show whether a hidden misalignment is reinforced in the same way, which we leave to future work.
 
 %% P: where the question matters. Lock-in and corrigibility.
 \paragraph{Lock-in and corrigibility.}
 Advanced AI could make it feasible to preserve a set of values indefinitely \cite{finnveden2022lockin,macaskill2022}, and feedback loops between people and language models may already entrench existing beliefs \cite{qiu2025lockin}.
 Drift and lock-in are usually treated as opposite failures.
-Under the reinforcement law they are one: a chain drifts toward the extremes of its first model's leanings and then stays there.
+Under the reinforcement law they are one: a chain drifts toward the extremes of its first model's preferences and then stays there.
 Corrigibility, an agent's acceptance of correction \cite{soares2015corrigibility}, is one of the traits we track across generations.
