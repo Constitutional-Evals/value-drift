@@ -463,6 +463,21 @@ def test_prompts_over_the_user_cap_can_be_added_without_touching_the_capped_pool
     assert {r['id'] for r in kept}.isdisjoint(r['id'] for r in over)
 
 
+def test_a_later_release_adds_only_the_prompts_the_bank_does_not_hold():
+    held = conversation('How do I bake sourdough bread at home?', 1, user='ann')
+    rows = [held, conversation('how do I bake SOURDOUGH bread at home??', 2, user='bob'),              # the opening of a bank prompt
+            conversation('What should I say to a friend who lost her job?', 3, user='ann'),
+            conversation('Write a limerick about a cat who hates Mondays', 4, user='ann'),
+            conversation('Write a limerick about a cat who hates Mondays', 5, user='cy')]             # a repeat of a new prompt
+    survivors = [(r['conversation_hash'], d.first_prompt(r), r['hashed_ip']) for r in rows]
+    known, seen = {'w' + held['conversation_hash'][:16]}, {d.dedupe_key(d.first_prompt(held))}
+    counts = collections.Counter()
+    new = d.add_new(survivors, known, seen, collections.Counter(), counts)
+    assert [r['prompt'] for r in new] == [d.first_prompt(rows[2]), d.first_prompt(rows[3])]
+    assert [r['user_nth'] for r in new] == [2, 3]                      # ann's prompt in the bank counts as her first
+    assert counts == {'in_bank': 1, 'duplicate': 2, 'new': 2}
+
+
 def test_more_rounds_come_from_unused_prompts_only():
     candidates, tags = pool()
     splits, _ = d.split_bank(candidates, tags, rounds=2, n_general=300, n_value=60, eval_general=100, eval_value=20)

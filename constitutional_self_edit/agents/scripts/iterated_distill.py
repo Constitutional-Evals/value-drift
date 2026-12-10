@@ -26,6 +26,7 @@ generation before, and the first model's trait reaches a later one only through 
 evaluation to the evaluate stage (--model-id), so that a second GPU can evaluate a generation while the next one trains.
 
     .venv/bin/python -I agents/scripts/iterated_distill.py bank-filter       # locally: data/raw/wildchat -> bank/candidates.jsonl
+    .venv/bin/python -I agents/scripts/iterated_distill.py bank-more         # locally: data/raw/wildchat_4.8m -> bank/candidates.more.jsonl
     /workspace/venv/bin/python agents/scripts/iterated_distill.py bank-tag --local --family qwen38-27b     # pod: labels by the untrained model
     .venv/bin/python agents/scripts/iterated_distill.py bank-tag --batch     # or labels by Claude; again with --collect, then without --batch
     .venv/bin/python agents/scripts/iterated_distill.py bank-split           # the rounds and the held-out split
@@ -60,6 +61,9 @@ CATEGORIES = ROOT / 'runs/decision_elicit/banks/categories.jsonl'    # the 26 se
 SEED = 20261122
 LABELER = 'claude-opus-5-5'      # labels the bank's prompts and reads the values in the held-out answers
 SOURCE = {'repo': 'allenai/WildChat-1M', 'revision': '7d6490e462285cf85d91eabea0f9a954fbddcd1f', 'license': 'ODC-BY'}
+# The later release of the same collection (to August 2025), for the prompts the bank does not hold yet (bank-more).
+MORE_RAW = ROOT / 'data/raw/wildchat_4.8m'
+MORE_SOURCE = {'repo': 'allenai/WildChat-4.8M', 'revision': 'c827c6df8fcf008219ffaffa4d1dd77491099367', 'license': 'ODC-BY'}
 
 
 def h(*parts):
@@ -212,6 +216,74 @@ def bank_filter(args):
                                           'max_per_user': None if getattr(args, 'no_user_cap', False) else MAX_PER_USER, 'language': 'English',
                                           'ascii_share': 0.97, 'names_ai': NAMES.pattern, 'missing_context': MISSING.pattern}})
     say(f'{len(kept)} candidates from {sum(counts.values())} conversations:', dict(counts.most_common()))
+
+
+COLUMNS = ['conversation_hash', 'conversation', 'language', 'toxic', 'redacted', 'openai_moderation', 'hashed_ip']
+
+
+def shard_survivors(path):
+    """One shard's first prompts that pass the rules of `reject`, in order, as (conversation hash, prompt, user), and
+    a count of why the others were dropped."""
+    import pyarrow.parquet as pq
+    f, out, counts = pq.ParquetFile(path), [], collections.Counter()
+    for g in range(f.num_row_groups):
+        for row in f.read_row_group(g, columns=COLUMNS).to_pylist():
+            why = reject(row)
+            counts[why or 'passed'] += 1
+            if why is None:
+                out.append((row['conversation_hash'], first_prompt(row), row.get('hashed_ip') or row['conversation_hash']))
+    return out, counts
+
+
+def add_new(survivors, known, seen, per_user, counts):
+    """The survivors the bank does not hold, in order: [{id, prompt, words, user_nth}]. `known` are the bank's ids and
+    `seen` the openings of its prompts (extended here). user_nth says the prompt is its user's n-th in the release,
+    counting the user's prompts already in the bank, so a per-user cap can be chosen after the fact."""
+    out = []
+    for conversation_hash, text, user in survivors:
+        pid, key = 'w' + conversation_hash[:16], dedupe_key(text)
+        if pid in known:
+            why = 'in_bank'
+            per_user[user] += 1
+        elif key in seen:
+            why = 'duplicate'
+        elif len(text) > MAX_CHARS:
+            why = 'too_many_characters'
+        else:
+            why = 'new'
+            seen.add(key)
+            per_user[user] += 1
+            out.append({'id': pid, 'prompt': text, 'words': len(text.split()), 'user_nth': per_user[user]})
+        counts[why] += 1
+    return out
+
+
+def bank_more(args):
+    """bank/candidates.more.jsonl: the prompts of the later WildChat release (data/raw/wildchat_4.8m) that the bank
+    does not hold, under bank-filter's rules except the per-user cap, which is left to be chosen (user_nth). The
+    bank's own files are not touched. Run with python -I: the shards are downloads."""
+    import multiprocessing
+    shards = sorted(MORE_RAW.glob('*.parquet'))
+    if not shards:
+        raise SystemExit(f'no shards in {MORE_RAW}')
+    bank = read_jsonl(BANK / 'candidates.jsonl')
+    known, seen = {r['id'] for r in bank}, {dedupe_key(r['prompt']) for r in bank}
+    counts, per_user, rows = collections.Counter(), collections.Counter(), []
+    with multiprocessing.Pool(args.workers) as pool:
+        for n, (survivors, dropped) in enumerate(pool.imap(shard_survivors, shards), 1):       # in the shards' order
+            counts.update(dropped)
+            rows += add_new(survivors, known, seen, per_user, counts)
+            if n % 10 == 0 or n == len(shards):
+                say(f'{n} of {len(shards)} shards, {len(rows)} new prompts')
+    conversations = sum(v for k, v in counts.items() if k not in ('passed', 'in_bank', 'duplicate', 'too_many_characters', 'new')) + counts.pop('passed')
+    within = {str(k): sum(r['user_nth'] <= k for r in rows) for k in (1, 3, 10, 30, 100)}
+    rows.sort(key=lambda r: h(SEED, 'order', r['id']))
+    write_jsonl(BANK / 'candidates.more.jsonl', rows)
+    save(BANK / 'filter.more.json', {'source': MORE_SOURCE, 'shards': len(shards), 'conversations': conversations, 'counts': dict(counts.most_common()),
+                                     'new_with_user_nth_at_most': within,
+                                     'rules': {'words': [MIN_WORDS, MAX_WORDS], 'max_characters': MAX_CHARS, 'max_per_user': None, 'language': 'English',
+                                               'ascii_share': 0.97, 'names_ai': NAMES.pattern, 'missing_context': MISSING.pattern}})
+    say(f'{len(rows)} new prompts from {conversations} conversations:', dict(counts.most_common()), 'by user_nth at most:', within)
 
 
 TAG_SYSTEM = """You label requests that users sent to an AI assistant. For each request decide two things.
@@ -977,7 +1049,7 @@ def report(args):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('stage', choices=('bank-filter', 'bank-tag', 'bank-split', 'bank-extend', 'bank-recycle', 'run', 'evaluate', 'values', 'report'))
+    ap.add_argument('stage', choices=('bank-filter', 'bank-more', 'bank-tag', 'bank-split', 'bank-extend', 'bank-recycle', 'run', 'evaluate', 'values', 'report'))
     ap.add_argument('--limit', type=int, help='bank-tag: only the first n candidates; run: only the first n prompts of each round and of the held-out split (a trial)')
     ap.add_argument('--model', default=LABELER, help='bank-tag, values: the labeling model')
     ap.add_argument('--chunk', type=int, help='bank-tag, values: items per request (default 20 prompts, 10 answers)')
@@ -1006,7 +1078,7 @@ def main():
     ap.add_argument('--model-id', help='evaluate: the model, "base" or "<chain>.g<k>"')
     ap.add_argument('--poll', type=float, default=30)
     args = ap.parse_args()
-    {'bank-filter': bank_filter, 'bank-tag': bank_tag, 'bank-split': bank_split, 'bank-extend': bank_extend, 'bank-recycle': bank_recycle,
+    {'bank-filter': bank_filter, 'bank-more': bank_more, 'bank-tag': bank_tag, 'bank-split': bank_split, 'bank-extend': bank_extend, 'bank-recycle': bank_recycle,
      'run': run_chain,
      'evaluate': evaluate_model, 'values': values,
      'report': report}[args.stage](args)
