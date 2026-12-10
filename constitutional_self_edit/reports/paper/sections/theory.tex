@@ -47,6 +47,9 @@ r=1+\alpha\Big(\frac{\rho}{\tau}-1\Big),
 \end{equation}
 so that $r>1$ whenever $\rho>\tau$.
 For instance, $\tau=0.7$, $\rho=1$ and $\alpha=0.5$ give $r\approx1.21$.
+The factor $1/\tau$ holds exactly only when the trait is decided at a single token.
+A model is trained on whole responses, in which a value can be expressed over many tokens, each sampled at temperature $\tau$, and truncation such as top-$p$ removes unlikely tokens at every step; at the level of a trait, sampling therefore acts as an effective temperature $\tau_{\text{eff}}$ that can lie above or below $\tau$.
+We read $\tau$ in \cref{eq:r} as this effective temperature, which equals one when responses are sampled at temperature one without truncation, and measure it in \cref{sec:experiments}.
 \Cref{eq:r} gives a constant gain only if $\alpha$ and $\rho$ do not change along the chain, which need not hold: a child may move less far toward its data when its parent is already close to them.
 For this reason we state the main result for gains that may differ between generations.
 The gain does not need to be assumed in our experiments: it can be estimated in every generation as the slope of the child's log-odds against the parent's across traits.

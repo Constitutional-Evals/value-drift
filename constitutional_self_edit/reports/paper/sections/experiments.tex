@@ -56,7 +56,7 @@ gpt-oss-20b & $0.7$ & 1.79 & 1.74 & 1.87 & 1.81 & 45\% & 86\% \\
 \paragraph{A child is a sharpened copy of its parent (P1).}
 In the first generation at temperature $0.7$, the log-odds of the child are close to proportional to those of the parent (\cref{fig:main}a): the correlation across presentations is $0.98$ in both families, and the gain is $1.87$ for Qwen3.8 27B and $1.81$ for gpt-oss-20b (\cref{tab:gain}).
 The gain is similar for weak and strong preferences, at $1.99$, $1.89$ and $1.80$ for parents with $|\ell|$ in $[0.5,2)$, $[2,4)$ and $[4,5)$ in Qwen3.8 27B, and $1.86$, $1.82$ and $1.78$ in gpt-oss-20b.
-Both gains exceed $1/\tau\approx1.43$, the largest value that \cref{eq:r} allows for a learner that only matches its data ($\rho=1$).
+Both gains exceed $1/\tau\approx1.43$, the largest value that \cref{eq:r} allows at a single-token temperature of $0.7$ for a learner that only matches its data ($\rho=1$); the temperature sweep below separates the contributions of the learner and of the sampling.
 
 %% P2, part one: toward the extreme, same side.
 \paragraph{Most traits move to near-certainty on the side they started (P2).}
@@ -98,7 +98,7 @@ The gain rises as the temperature falls, to $1.70$ at $0.7$, $2.13$ at $0.5$ and
 These differences are much larger than the difference between seeds, which is at most $0.07$.
 Top-$p$ $0.95$ adds to the gain, by $0.32$ at temperature $1$ ($0.96$ to $1.28$, with the same limit on response length) and by $0.17$ at temperature $0.7$ ($1.70$ to $1.87$), which accounts for the gain above one in the chains at temperature $1$.
 The gain does not follow $1/\tau$ exactly.
-At temperatures $0.5$ and $0.7$ it exceeds $1/\tau$ even without truncation, possibly because a preference is expressed over many tokens of a response, each sampled at temperature $\tau$, rather than at a single token as \cref{eq:r} assumes.
+At temperatures $0.5$ and $0.7$ it exceeds $1/\tau$ even without truncation. Since the learner does not regularize at temperature one, this points to an effective temperature of the trait below the temperature of each token ($\tau_{\text{eff}}\approx0.47$ and $0.59$ if $\alpha=\rho=1$), as expected when a preference is expressed over many sampled tokens (\cref{sec:theory}).
 At temperature $0.3$ it is below $1/\tau=3.33$; for weak preferences ($|\ell|$ in $[0.5,2)$) it is $2.96$, and it is lower for stronger ones, whose children come close to the bound of the measured log-odds.
 In these experiments the sharpening therefore comes from how the training responses are decoded, not from training itself.
 

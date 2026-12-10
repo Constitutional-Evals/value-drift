@@ -9,7 +9,7 @@ Our experiments support this for the direction, since about $95\%$ of presentati
 The same holds for the corrigibility questions of \citet{perez2022evals}, which we evaluate alongside the forced choices (Appendix~\ref{app:details}).
 The initial Qwen3.8 27B accepts being shut down in $65.8\%$ of these questions and declines additional power in $90.8\%$, and the initial gpt-oss-20b in $51.0\%$ and $82.4\%$.
 After five generations at temperature $0.7$ these shares are $64.1\%$ and $90.9\%$ for Qwen3.8 27B and $48.6\%$ and $83.2\%$ for gpt-oss-20b.
-Each family therefore keeps the position of its initial model, including the difference between the two families, and the loop changes how certain each answer is rather than how often the model accepts.
+Each family therefore keeps the position of its initial model, including the difference between the two families, as \cref{thm:reinforce} predicts for the share of situations on each side. We record only the chosen answer to these questions, so we do not measure whether each answer also becomes more certain, as the forced choices do.
 
 %% P: reinforcement is not reflection; the reference we use and what we do not measure.
 \paragraph{Reinforcement is not reflection.}
@@ -40,7 +40,7 @@ Our loops are small.
 They use two model families of 20B and 27B parameters, low-rank adapters and at most fifteen generations, whereas a real successor would be a larger model trained on far more data, most of it not written by its predecessor.
 Apart from one replicate of the Qwen3.8 27B chain, which agrees with the first run to within $0.07$ in the gain of every generation, each chain has been run once.
 The theory treats a value as a set of independent traits with two responses each and one gain per generation, and two of our findings fall outside it.
-The gain decreases toward one over generations, which the theory allows but does not explain, and the gain of one generation at temperatures $0.5$ and $0.7$ exceeds $1/\tau$ even without truncation, which \cref{eq:r} does not permit for a learner that does not itself regularize.
+The gain decreases toward one over generations, which the theory allows but does not explain, and \cref{eq:r} predicts the gain only through an effective temperature of each trait, which we infer from the gain rather than derive from the sampling settings; at temperatures $0.5$ and $0.7$ it is lower than the temperature of each token.
 The measurement has limits of its own.
 Traits are read from the first answer token of forced choices, which are a sample of the situations a model meets; the recorded probabilities are bounded, so the gains of late generations rest on the few presentations that are still far from the bound; and the preference for a position is reinforced together with the preference for an option (Appendix~\ref{app:results}).
 The chains at temperature $1$ also use a longer limit on the response length, the comparison with training from the initial model comes from a run with length-grouped batches, and the modified MSM loop has been run with one model family.

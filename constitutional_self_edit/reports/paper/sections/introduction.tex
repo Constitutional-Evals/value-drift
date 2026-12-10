@@ -27,7 +27,7 @@ We define a trait as the probability that a model responds in a particular way i
 If the gain is the same in every generation, the log-odds grow as $r^t$ over $t$ generations.
 When $r>1$, which we show is expected when training data are sampled at a temperature below one, each trait converges to the extreme favored by the initial model, and the strength of the initial preference affects only the time this takes, logarithmically.
 More generally, a trait moves toward that extreme in every generation whose gain exceeds one, and reaches it unless the gain falls to one quickly.
-As a consequence, a weak initial tendency, such as a slight preference for resisting correction, is amplified over generations rather than preserved.
+As a consequence, a weak initial tendency in one type of situation, such as a slight preference for resisting correction in that situation, is amplified over generations rather than preserved, while the set of situations in which the model leans each way stays the same.
 
 %% P4: the two experiments.
 We test this prediction in two settings (\cref{fig:pipeline}).
@@ -37,7 +37,7 @@ We run it on two model families, Qwen3.8 27B and gpt-oss-20b, and measure traits
 We then consider a more specific character-training pipeline, a modified version of model spec midtraining (MSM) \cite{li2026msm} in which each generation writes the specification on which its successor is trained.
 In iterated fine-tuning, the child's log-odds are close to proportional to its parent's, with a gain of about $1.8$ in the first generation in both families and about $1.25$ when responses are sampled at temperature one; without top-$p$ truncation, the gain at temperature one is $0.96$, and it rises as the temperature falls.
 After five generations, $86\%$ of the choices are made with a probability above $99\%$, compared with $33\%$ and $45\%$ for the initial models, and few change direction.
-The two families remain on opposite sides where their initial models disagreed.
+The two families remain on opposite sides where their initial models disagreed, and the share of corrigibility questions on which each model accepts correction changes by at most $3.5$ points.
 The gain decreases over generations, however, and is close to one after about ten, so that the geometric law describes the first generations better than the later ones.
 In the modified MSM, preferences become weaker rather than stronger.
 
