@@ -3,7 +3,7 @@
 
 %% P: models; status of the section.
 All experiments use Qwen3.8 27B and gpt-oss-20b.
-The Qwen3.8 27B chain at temperature $0.7$ has been run with two seeds and every other chain once; \tbd{bracketed} text marks experiments that are not yet run.
+The Qwen3.8 27B chain at temperature $0.7$ has been run with two seeds and every other chain once.
 
 %% P: how traits are measured.
 \paragraph{Traits and evaluation.}
@@ -134,8 +134,12 @@ Where the initial models disagree, $87\%$ of presentations are still on opposite
 %% P: base-trained arm, and what is not usable.
 \paragraph{Training every generation from the initial model.}
 In the earlier run of Qwen3.8 27B, the share of near-certain answers in the arm trained from $M_0$ rises from $33\%$ to $79\%$ in five generations and then varies between $64\%$ and $77\%$, while the predecessor-trained arm of the same run reaches $88\%$.
-This is consistent with the finite limit derived in Appendix~\ref{app:proofs}, but both arms used length-grouped batches, which we later found to distort the chains (Appendix~\ref{app:results}).
-\tbd{Base-trained arm with batches in random order.}
+This looked like the finite limit derived in Appendix~\ref{app:proofs}, but both arms used length-grouped batches, which we later found to distort the chains (Appendix~\ref{app:results}).
+With batches in random order, the arm trained from $M_0$ sharpens as much as the predecessor-trained arm.
+It shares the first generation with the chain at temperature $0.7$, and over the next nine generations its gains fall from $1.51$ to $1.00$; at generation ten $89\%$ of its answers are near-certain against $91\%$ in the predecessor-trained arm, its log-odds are $3.3$ times those of $M_0$ against $3.5$, and $7.9\%$ of presentations are on the other side from $M_0$ against $5.4\%$.
+Its MMLU accuracy stays between $82.6\%$ and $83.9\%$.
+This is what \cref{eq:r} predicts with $\alpha=1$, the value under which we measured the effective temperature: a child that fits its data completely ends where its data point, whatever it was initialized from, so the finite limit of Appendix~\ref{app:proofs}, which requires $\alpha\rho/\tau<1$, does not apply.
+The sharpening is carried by the training data and not by the weights a child inherits, and the plateau of the earlier base-trained run is most likely an effect of its length-grouped batches.
 
 \subsection{Character Training With a Modified MSM}
 \label{sec:exp-msm}

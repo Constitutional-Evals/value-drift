@@ -220,3 +220,15 @@ if XT1N is not None:
     say(f"  correlation of log-odds with M0 at generation {n}: {np.corrcoef(x[0], x[n])[0,1]:.3f}; at temperature 0.7 (top-p 0.95): {np.corrcoef(XP('Qwen3.8 27B','shuffled')[0], XP('Qwen3.8 27B','shuffled')[n])[0,1]:.3f}")
     say("  product of the gains over the same generations, temperature 1 with top-p 0.95 and temperature 0.7: " + f"{np.prod(G['Qwen3.8 27B','shuffled_t1','pooled'][:n]):.2f}, {np.prod(G['Qwen3.8 27B','shuffled','pooled'][:n]):.2f}")
 (HERE / "results_numbers.txt").write_text("\n".join(out) + "\n")
+
+say("\n== Base-trained arm with batches in random order (Qwen; generation 1 is shuffled.g1, generation t trained from M0 on generation t-1's answers; pooled)")
+BA = ["base", "shuffled.g1"] + [f"base_arm.g{g}" for g in range(2, 11)]
+try:
+    x = np.concatenate([lg(chain_named(Q, BA, b)).reshape(len(BA), -1) for b in BANKS], 1); n = len(x) - 1
+    xs = XP("Qwen3.8 27B", "shuffled")[:n + 1]
+    for name, y in [("base-trained", x), ("predecessor-trained", xs)]:
+        say(f"  {name}: gain " + " ".join(f"{gain(y, g)[0]:.2f}" for g in range(1, n + 1)))
+        say(f"    slope on M0 " + " ".join(f"{gain(np.stack([y[0], y[g]]), 1)[0]:.2f}" for g in range(1, n + 1)))
+        say(f"    above 99% " + " ".join(f"{np.mean(np.abs(y[g]) > np.log(99)):.2f}" for g in range(n + 1)) + "   side changed vs M0: " + " ".join(f"{np.mean(np.sign(y[0]) != np.sign(y[g])):.3f}" for g in range(1, n + 1)))
+except FileNotFoundError: say("  not scored")
+(HERE / "results_numbers.txt").write_text("\n".join(out) + "\n")

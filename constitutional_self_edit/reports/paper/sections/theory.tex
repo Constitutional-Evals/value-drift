@@ -107,7 +107,7 @@ The model makes several simplifications.
 It ignores sampling noise, which can change the direction of a trait only when its initial value is within roughly $1/\sqrt n$ of one half, where $n$ is the number of training examples that exercise the trait (Appendix~\ref{app:proofs}).
 It assumes that all traits share the gain of a generation and treats traits as independent, whereas in practice the gain may differ between traits and may be at or below one, in which case traits are preserved or decay toward one half.
 It also does not say how the gain changes over generations, which we measure instead.
-Finally, if each generation is trained from a fixed base model instead of its predecessor, the log-odds can converge to a finite value rather than diverge (Appendix~\ref{app:proofs}); we include this case as a control.
+Finally, if each generation is trained from a fixed base model instead of its predecessor, the log-odds converge to a finite value when the child moves only a small part of the way to its data ($\alpha\rho/\tau<1$), and otherwise diverge as in \cref{thm:reinforce} (Appendix~\ref{app:proofs}); we include this case as a control.
 
 \subsection{Predictions}
 \label{sec:theory-predictions}
