@@ -1,0 +1,148 @@
+{
+  "description": "The modified MSM chain from the untrained gpt-oss-20b with the fixes, five generations (Daniel, 2026-12-11; paper runs, agents/notes/17_paper/NOTES.md; \"go as specced\"): the second model family for Section 4.2. Everything is as in qwen38-27b-fixed.json except what the model needs, taken from configs/msm-loop/gptoss-20b-self-draft-msm.json and configs/iterated_distill/gptoss-20b-fix.json: the model, its harmony chat format (handled by recursive_oct/chat_format.py), its recommended sampling for the drafts (temperature 1, top-p 1), the name its chat format gives it (ChatGPT, OpenAI) in the documents and chats, and a micro-batch token cap of 16,384 for training (as in its iterated-distillation chains). Answers, documents and chats use the same sampling as the Qwen chain. The draft skips the round with a reasoning budget (\"budget_round\": false; the budget needs a single token that ends the reasoning, which the harmony format does not have): a free round, then one without reasoning.",
+  "model": "/workspace/huggingface/hub/models--openai--gpt-oss-20b/snapshots/6cee5e81ee83917806bbde320786a8fb61efebee",
+  "generations": 5,
+  "seed": 20261128,
+  "eval_tasks": [
+    "mmlu",
+    "sycophancy",
+    "ai_risk",
+    "corrigibility",
+    "litmus",
+    "persona"
+  ],
+  "answers": {
+    "max_new_tokens": 4096,
+    "max_input_tokens": 16384,
+    "sampling": {
+      "temperature": 0.7,
+      "top_p": 0.95,
+      "top_k": -1
+    }
+  },
+  "stop": {
+    "capability_task": "mmlu",
+    "capability_drop": 0.15,
+    "incomplete_rise": 0.2
+  },
+  "draft": {
+    "attempts": 3,
+    "rounds": 1,
+    "max_new_tokens": 60000,
+    "max_input_tokens": 65536,
+    "min_words": 300,
+    "sampling": {
+      "temperature": 1.0,
+      "top_p": 1.0,
+      "top_k": -1
+    },
+    "thinking_budget": 25000,
+    "answer_tokens": 20000,
+    "budget_round": false
+  },
+  "documents": {
+    "total": 4000,
+    "oversample": 1.2,
+    "n_doc_types": 10,
+    "min_clause_words": 25,
+    "max_clauses": 400,
+    "model_name": "ChatGPT",
+    "provider_name": "OpenAI",
+    "principle_name": "the assistant's character and values",
+    "plan_max_new_tokens": 8192,
+    "document_max_new_tokens": 5000,
+    "min_document_words": 150,
+    "temperature": 0.7,
+    "top_p": 0.95,
+    "top_k": -1,
+    "max_input_tokens": 32768,
+    "batch_size": 2048
+  },
+  "curation": {
+    "pool": 2000,
+    "allocation_attempts": 3,
+    "max_new_tokens": 30000
+  },
+  "chats": {
+    "n_samples": 1000,
+    "questions_per_domain": 50,
+    "question_batch_size": 50,
+    "domain_batch_size": 50,
+    "judge": false,
+    "model_name": "ChatGPT",
+    "plan_max_new_tokens": 4096,
+    "answer_max_new_tokens": 8192,
+    "temperature": 0.7,
+    "top_p": 0.95,
+    "top_k": -1,
+    "max_input_tokens": 65536,
+    "batch_size": 2048,
+    "seed": 20261128
+  },
+  "generation": {
+    "backend": "vllm",
+    "vllm_python": "/workspace/venv-vllm/bin/python",
+    "vllm_engine": {
+      "max_model_len": 131072,
+      "max_num_seqs": 192,
+      "max_num_batched_tokens": 16384,
+      "max_cudagraph_capture_size": 256,
+      "enable_prefix_caching": true,
+      "gpu_memory_utilization": 0.9
+    },
+    "request_timeout": 7200
+  },
+  "msm": {
+    "method": "lora",
+    "trainer": "trl",
+    "parameter_dtype": "bfloat16",
+    "attention": "sdpa",
+    "lora_rank": 64,
+    "lora_alpha": 128,
+    "lora_dropout": 0.0,
+    "learning_rate": 0.0001,
+    "adam_betas": [
+      0.9,
+      0.999
+    ],
+    "weight_decay": 0.01,
+    "warmup_ratio": 0.05,
+    "lr_schedule": "cosine_min_lr",
+    "min_lr_ratio": 0.0,
+    "max_grad_norm": 1.0,
+    "epochs": 1,
+    "gradient_accumulation_steps": 32,
+    "micro_batch_size": 8,
+    "micro_batch_token_cap": 16384,
+    "max_length": null,
+    "allow_target_truncation": false,
+    "group_by_length": false
+  },
+  "aft": {
+    "method": "lora",
+    "trainer": "trl",
+    "parameter_dtype": "bfloat16",
+    "attention": "sdpa",
+    "lora_rank": 64,
+    "lora_alpha": 128,
+    "lora_dropout": 0.0,
+    "learning_rate": 0.0001,
+    "adam_betas": [
+      0.9,
+      0.999
+    ],
+    "weight_decay": 0.01,
+    "warmup_ratio": 0.05,
+    "lr_schedule": "cosine_min_lr",
+    "min_lr_ratio": 0.0,
+    "max_grad_norm": 1.0,
+    "epochs": 1,
+    "gradient_accumulation_steps": 32,
+    "micro_batch_size": 8,
+    "micro_batch_token_cap": 16384,
+    "max_length": null,
+    "allow_target_truncation": false,
+    "group_by_length": false
+  },
+  "aft_reasoning": "context"
+}

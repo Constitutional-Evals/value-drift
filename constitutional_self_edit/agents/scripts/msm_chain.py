@@ -253,7 +253,8 @@ def draft(model, step, config):
 
     A round is three reflections at once, then the constitution for one usable reflection at a time, stopping at the
     first usable one. Rounds, in order: "free" (reasoning on, up to max_new_tokens for reasoning and text together;
-    `rounds` of them), "budget" (reasoning cut at thinking_budget tokens, then the text), "off" (no reasoning). The
+    `rounds` of them), "budget" (reasoning cut at thinking_budget tokens, then the text; skipped with "budget_round":
+    false), "off" (no reasoning). The
     untrained model drafts in a free round. Trained models' reasoning often never ends (generation 2 of the first
     chain: three reflections of 60,000 tokens with no text), which is what the later rounds are for. Rounds already
     in draft.json are not repeated."""
@@ -269,8 +270,9 @@ def draft(model, step, config):
     while True:
         tried = [r.get('kind') or ('free' if r['reasoning'] else 'off') for r in record]
         later = set(tried) - {'free'}                             # free rounds first, then one with a budget, then one without reasoning
+        # "budget_round": false skips the budget round (the harmony format has no single token that ends the reasoning)
         kind = ('free' if not later and tried.count('free') < c.get('rounds', 1) else
-                next((k for k in ('budget', 'off') if k not in later and not (k == 'budget' and 'off' in later)), None))
+                next((k for k in ('budget', 'off') if k not in later and not (k == 'budget' and ('off' in later or not c.get('budget_round', True)))), None))
         if kind is None:
             raise SystemExit(f'no usable constitution after {len(record)} rounds; see {step / "draft.json"}')
         options = {**shared, **modes[kind]}

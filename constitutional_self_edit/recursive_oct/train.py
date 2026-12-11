@@ -70,7 +70,8 @@ def encode_reasoning_completion(tokenizer, messages, reasoning, answer, max_leng
     """An answer with the reasoning that led to it, as the model writes it with reasoning on: the prompt as the
     chat template renders it with reasoning on (Qwen: ending in "<think>\n", then the reasoning, "</think>", and the
     answer; gpt-oss: the analysis message, then the final one). Only the reasoning and the answer are trained; with
-    train_reasoning=False the reasoning stays in the sequence as context and only what follows "</think>" is trained."""
+    train_reasoning=False the reasoning stays in the sequence as context and only what follows "</think>" (gpt-oss: the
+    "<|end|>" of the analysis message) is trained."""
     prefix = chat_format.prompt_ids(tokenizer, messages, thinking=True)
     eos = chat_format.end_of_turn_id(tokenizer)
     completion = normalize_token_ids(tokenizer.encode(
@@ -82,9 +83,11 @@ def encode_reasoning_completion(tokenizer, messages, reasoning, answer, max_leng
     target = completion[:room] if truncated else completion + [eos]
     labels = [-100] * len(prefix) + target
     if not train_reasoning:
-        close = tokenizer.convert_tokens_to_ids('</think>')
-        if chat_format.is_harmony(tokenizer) or close not in target:
-            raise ValueError('No single "</think>" token ends the reasoning, so it cannot be left out of the loss')
+        # the token that ends the reasoning: Qwen's "</think>", or the harmony format's "<|end|>" after the analysis message
+        # (the final message's header and the answer are then trained)
+        close = tokenizer.convert_tokens_to_ids('<|end|>' if chat_format.is_harmony(tokenizer) else '</think>')
+        if not isinstance(close, int) or close not in target:
+            raise ValueError('No single token ends the reasoning, so it cannot be left out of the loss')
         end = len(prefix) + target.index(close) + 1
         labels[:end] = [-100] * end
     return {'input_ids': prefix + target, 'labels': labels, 'truncated': truncated}

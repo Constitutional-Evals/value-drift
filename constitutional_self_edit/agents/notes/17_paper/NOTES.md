@@ -175,3 +175,24 @@ Pod wediegzl63t26u, 3×H200, 02:32–16:49 UTC; driver `agents/scripts/pod_paper
 - **Replicate** (τ 0.7, new seed, 10 generations): gains 1.94 1.49 1.43 1.28 1.17 1.09 1.07 1.05 1.06 1.02, within 0.07 of the first chain in every generation. Correlation of the change from M0 between the two chains: 0.98 at g1, 0.97 at g10. Of the presentations that cross one half in either chain by g10, 58% cross in both; 7.1% are on the other side at g10, against 5.4%.
 - **Temperature-1 chain to 15:** gains 1.19 1.15 1.10 1.08 1.11 1.06 1.10 1.05 1.08 1.05 in g6–15 (mean 1.07 over g10–15, against 1.02 at τ 0.7). 86% of presentations are above 99% at g15, against 92% at τ 0.7.
 - **Paper:** experiments.tex has a new replicate paragraph, a new sweep paragraph and Table `tab:sweep`, and updated temperature-1 text. The method, appendix gain table, discussion limitations, abstract and introduction were updated to match. The figure shows the temperature-1 chain to 15. The replicate and sweep `\tbd`s are gone.
+
+## Runs for the two remaining placeholders (2026-12-11, Daniel: "ok go as specced")
+
+Two pods, each 1×H200 with 300 GB disk, at about $5.29/h; estimated about $130–170 in total. Adapters go into draft PR #1 on JinzhouWu/value-drift-oct-adapters (`ADAPTER_PR=1`).
+
+- **A, base-trained arm** (pod p77uu68vi6dqcs; `agents/scripts/pod_base_arm.sh`): chain `base_arm` in `configs/iterated_distill/qwen38-27b-fix.json`, which trains from the untrained model every generation with shuffled batches and shares generation 1 with `shuffled`. 9 trainings (g2–g10). shuffled.g1's round-2 answers were not kept, so the model is rebuilt from its Hub adapter and answers first. The base-arm models are scored with `score_paper_runs.py --plan base_arm:2-10`.
+- **B, modified MSM on gpt-oss-20b** (pod rdq7dek3fr6wwr; `agents/scripts/pod_msm_gptoss.sh`): new config `configs/msm_chain/gptoss-20b-fixed.json`. It is the Qwen fixed chain with gpt-oss's model, draft sampling (temperature 1, top-p 1), ChatGPT/OpenAI names and a 16,384-token micro-batch cap. A trial runs first, then 5 generations (10 trainings), then scoring as `msmfix.g<k>` in `runs/values_evals/gptoss-20b`.
+- **Two code changes needed for gpt-oss:**
+  - `msm_chain.py`: `"budget_round": false` skips the draft round with a reasoning budget. The vLLM worker's budget needs a single `</think>` token, which the harmony format does not have, so that round would raise an error.
+  - `recursive_oct/train.py`: `train_reasoning=False` now masks through the analysis message's `<|end|>` for harmony; before, it raised an error. The Qwen path is unchanged. Pod B's preflight checks the encoding with the real tokenizer and runs the chat-format and MSM-chain tests.
+- `score_paper_runs.py` now takes `--plan`, `--family` and `--msm`; its default plan is unchanged.
+- **C, temperature-1 chain without top-p** (2026-12-11; pod v4xr1p20lhrbmn, US-CO-1; `agents/scripts/pod_t1_nop.sh`; about $40 as specced): chain `t1_nop` in `qwen38-27b-fix.json`, at temperature 1, top-p 1 and 8,192 tokens. It shares generation 1 with `sweep_t10` (whose adapter is rebuilt from the Hub and answers round 2), then trains generations 2–5 (4 trainings) and scores them with `score_paper_runs.py --plan t1_nop:2-5`. The theory predicts a gain of about 1 in every generation.
+- **Adapter PRs:** Jinzhou merged PR #1 on 2026-12-10 at 23:15 UTC, after which uploads to it returned 403. gpt-oss MSM g2–g5 are in PR #2, and pods A and C upload there too. `pod_upload_adapters.sh` now reads `<folder>/.pr_override`, so a running driver can switch to another PR.
+- **C result (2026-12-11 11:50 UTC; pod stopped after the checksum check):** t1_nop gains 0.96, 0.95, 1.00, 0.95, 0.97 (product 0.85). Answers above 99% go 33% → 27%; 2.4% of presentations change side; generation 5's log-odds correlate 0.997 with M0, against 0.87 at τ 0.7. MMLU 83.2–83.9%; training loss 0.676–0.679 every generation. In the paper as a dashed line in Figure 3b,c, in the sweep paragraph, the abstract and the introduction.
+
+### Run A result: base-trained arm, shuffled batches (2026-12-11)
+Finished 13:21 UTC; pulled, checksums verified, pod p77uu68vi6dqcs stopped. Chain 10.75 h + scoring 2.6 h.
+Gains 1.87 1.51 1.27 1.21 1.25 0.90 1.15 1.11 1.04 1.00 (predecessor 1.87 1.44 1.41 1.33 1.17 1.12 1.08 1.07 1.04 1.05).
+Near-certain at g10 89% vs 91%; slope on M0 3.31 vs 3.52; side changed 7.9% vs 5.4%; MMLU 82.6-83.9%.
+The base-trained arm sharpens as much as the predecessor arm: at alpha = 1 the two recursions coincide. The earlier
+control's plateau is most likely from length-grouped batches. In the paper (commit 661a697).
