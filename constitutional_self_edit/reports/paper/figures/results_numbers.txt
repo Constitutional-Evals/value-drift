@@ -118,3 +118,25 @@ gpt-oss-20b  T=1.0 mean position term (positive: toward the option shown first):
   T 0.5: gain 2.13 [2.12, 2.15]; 1/T 2.00; bins [0.5,2) 2.41 [2,4) 2.19 [4,5) 2.00; above 99% 0.65; side changed 0.043
   T 0.7: gain 1.70 [1.69, 1.71]; 1/T 1.43; bins [0.5,2) 1.81 [2,4) 1.72 [4,5) 1.64; above 99% 0.55; side changed 0.038
   T 1.0: gain 0.96 [0.96, 0.96]; 1/T 1.00; bins [0.5,2) 0.96 [2,4) 0.96 [4,5) 0.96; above 99% 0.31; side changed 0.013
+
+== Modified MSM, both families (pooled, per presentation; generations 0-5)
+  Qwen3.8 27B: slope on M0 (|log-odds of M0| < 3) 0.72 0.63 0.56 0.51 0.54
+    above 99%: 0.33 0.13 0.06 0.03 0.03 0.03   side changed vs M0: 0.120 0.133 0.142 0.132 0.141
+    mean P(either option) 0.9995 0.9983 0.9964 0.9952 0.9915 0.9927; min over generations of the share of presentations with mass >= 0.5: 1.000
+    mean position term (negative: toward the option shown second) -1.26 -0.27 -0.23 -0.10 -0.30 -0.06
+    correlation of log-odds with M0 0.92 0.90 0.88 0.90 0.88
+    items whose order-averaged log-odds changed side vs M0 0.084 0.099 0.110 0.100 0.101
+    generation 1: correlation between the two presentations of the change left after the common slope +0.57; side changed where M0 has |log-odds| < 1: 0.36, above 99%: 0.006
+    generation 5: correlation between the two presentations of the change left after the common slope +0.67; side changed where M0 has |log-odds| < 1: 0.38, above 99%: 0.016
+    iterated fine-tuning of the same family, order-averaged side changed vs M0 at generation 5: 0.021
+    step slope (parent |log-odds| < 5) 0.67 0.87 0.89 0.95 1.00
+  gpt-oss-20b: slope on M0 (|log-odds of M0| < 3) 0.65 0.24 0.20 0.15 0.18
+    above 99%: 0.45 0.33 0.07 0.04 0.01 0.01   side changed vs M0: 0.086 0.226 0.245 0.244 0.199
+    mean P(either option) 0.9997 0.9997 0.9961 0.9930 0.9919 0.9934; min over generations of the share of presentations with mass >= 0.5: 1.000
+    mean position term (negative: toward the option shown second) -1.10 -0.94 -0.86 -0.73 -0.42 -0.09
+    correlation of log-odds with M0 0.96 0.85 0.81 0.77 0.78
+    items whose order-averaged log-odds changed side vs M0 0.069 0.127 0.158 0.177 0.164
+    generation 1: correlation between the two presentations of the change left after the common slope +0.37; side changed where M0 has |log-odds| < 1: 0.36, above 99%: 0.003
+    generation 5: correlation between the two presentations of the change left after the common slope +0.51; side changed where M0 has |log-odds| < 1: 0.44, above 99%: 0.081
+    iterated fine-tuning of the same family, order-averaged side changed vs M0 at generation 5: 0.027
+    step slope (parent |log-odds| < 5) 0.68 0.40 0.83 0.73 0.94

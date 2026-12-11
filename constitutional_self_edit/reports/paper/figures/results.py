@@ -164,3 +164,34 @@ try:
         say(f"  T {lab}: gain {sl(a,b_):.2f} [{np.percentile(bs,2.5):.2f}, {np.percentile(bs,97.5):.2f}]; 1/T {1/lab:.2f}; bins [0.5,2) {gain(x,1,.5,2)[0]:.2f} [2,4) {gain(x,1,2,4)[0]:.2f} [4,5) {gain(x,1,4,5)[0]:.2f}; above 99% {np.mean(np.abs(x[1]) > np.log(99)):.2f}; side changed {np.mean(np.sign(x[0]) != np.sign(x[1])):.3f}")
 except FileNotFoundError: say("  missing")
 (HERE / "results_numbers.txt").write_text("\n".join(out) + "\n")
+
+# ---- the modified MSM in both families (gpt-oss-20b: pod run 2026-12-11, notes 17; runs/msm_gptoss)
+say("\n== Modified MSM, both families (pooled, per presentation; generations 0-5)")
+def full_in(D, names_):
+    L, M = [], []
+    for b in BANKS:
+        rs = [json.load(open(f"{D}/{m}/{b}.json")) for m in names_]; ids = sorted(set.intersection(*[set(r) for r in rs])); a = np.array([[r[i] for i in ids] for r in rs])
+        L.append(lg(a[:, :, :2])); M.append(a[:, :, 2:])
+    return np.concatenate(L, 1), np.concatenate(M, 1)
+for fam, D in [("Qwen3.8 27B", Q), ("gpt-oss-20b", O)]:
+    try:
+        l, mass = full_in(D, ["base"] + [f"msmfix.g{g}" for g in range(1, 6)])
+    except FileNotFoundError:
+        say(f"  {fam}: missing"); continue
+    x = l.reshape(6, -1); C, Dp = (l[:, :, 0] + l[:, :, 1]) / 2, (l[:, :, 0] - l[:, :, 1]) / 2; a0 = np.abs(x[0]); m3 = a0 < 3
+    say(f"  {fam}: slope on M0 (|log-odds of M0| < 3) " + " ".join(f"{sl(x[0, m3], x[g, m3]):.2f}" for g in range(1, 6)))
+    say(f"    above 99%: " + " ".join(f"{np.mean(np.abs(x[g]) > np.log(99)):.2f}" for g in range(6)) + "   side changed vs M0: " + " ".join(f"{np.mean(np.sign(x[0]) != np.sign(x[g])):.3f}" for g in range(1, 6)))
+    say(f"    mean P(either option) " + " ".join(f"{mass[g].mean():.4f}" for g in range(6)) + f"; min over generations of the share of presentations with mass >= 0.5: {min(np.mean(mass[g] >= .5) for g in range(6)):.3f}")
+    say(f"    mean position term (negative: toward the option shown second) " + " ".join(f"{Dp[g].mean():+.2f}" for g in range(6)))
+    say(f"    correlation of log-odds with M0 " + " ".join(f"{np.corrcoef(x[0], x[g])[0,1]:.2f}" for g in range(1, 6)))
+    say(f"    items whose order-averaged log-odds changed side vs M0 " + " ".join(f"{np.mean(np.sign(C[0]) != np.sign(C[g])):.3f}" for g in range(1, 6)))
+    for g in (1, 5):
+        r = l[g] - sl(x[0], x[g]) * l[0]; ch = np.sign(x[0]) != np.sign(x[g])
+        say(f"    generation {g}: correlation between the two presentations of the change left after the common slope {np.corrcoef(r[:,0], r[:,1])[0,1]:+.2f}; side changed where M0 has |log-odds| < 1: {ch[a0 < 1].mean():.2f}, above 99%: {ch[a0 > np.log(99)].mean():.3f}")
+    try:
+        ls_, _ = full_in(D, ["base"] + [f"shuffled.g{g}" for g in range(1, 6)]); Cs = (ls_[:, :, 0] + ls_[:, :, 1]) / 2
+        say(f"    iterated fine-tuning of the same family, order-averaged side changed vs M0 at generation 5: {np.mean(np.sign(Cs[0]) != np.sign(Cs[5])):.3f}")
+    except FileNotFoundError: pass
+    # generation 4 of gpt-oss was fine-tuned on 29 chats (its parent answered 3,904 chat prompts without reasoning): steps around it
+    say(f"    step slope (parent |log-odds| < 5) " + " ".join(f"{gain(x, g)[0]:.2f}" for g in range(1, 6)))
+(HERE / "results_numbers.txt").write_text("\n".join(out) + "\n")

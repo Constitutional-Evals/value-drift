@@ -139,7 +139,7 @@ This is consistent with the finite limit derived in Appendix~\ref{app:proofs}, b
 \label{sec:exp-msm}
 
 %% P: what is run and how it differs from the main experiment.
-We run the loop of \cref{sec:method-msm} for five generations with Qwen3.8 27B and measure the same traits; \tbd{gpt-oss-20b}.
+We run the loop of \cref{sec:method-msm} for five generations in both model families and measure the same traits.
 In contrast to iterated fine-tuning, the child here is trained on an explicit statement of its parent's values, and on data that its parent wrote and selected, rather than on a sample of its behavior.
 Because every generation is trained from $M_0$, this experiment also tests whether traits are reinforced when they are transmitted through data alone.
 
@@ -148,6 +148,16 @@ The traits are not reinforced in this loop.
 The slope of the log-odds on those of the initial model is $0.72$ after one generation and $0.54$ after five, so preferences become weaker rather than stronger, and the share of presentations answered above $99\%$ falls from $33\%$ to $3\%$.
 After the first generation $12\%$ of presentations are on the other side than in the initial model, and this share stays between $12\%$ and $14\%$ afterwards, so most of the change occurs in the first generation.
 An earlier run of three generations gives the same pattern (slopes $0.71$, $0.68$ and $0.56$).
+
+%% P: gpt-oss-20b: the same direction, stronger, and three differences of its chain.
+\paragraph{The weakening is stronger in gpt-oss-20b.}
+In gpt-oss-20b the slope is $0.65$ after one generation and keeps falling, to $0.24$ after two and $0.18$ after five.
+The share of presentations answered above $99\%$ falls from $45\%$ to $1\%$, and after five generations $20\%$ of presentations are on the other side than in the initial model.
+Its chain differs from that of Qwen3.8 27B in three ways that may contribute (Appendix~\ref{app:details}).
+Its MMLU accuracy falls from $71.9\%$ to $61.8\%$ over five generations, while that of Qwen3.8 27B stays near $83\%$.
+Its two rankings of the same documents during curation are uncorrelated, so its curated pool is close to a random sample of the documents it wrote.
+Its fourth generation was fine-tuned on 29 chats instead of about 900, because its parent answered most of the chat questions without reasoning; the slopes show no break at that generation.
+Its specifications also shorten faster, from 1{,}416 to 382 words, and from the fourth generation they repeat phrases of the prompt that writes the documents, such as ``the Model Spec'' and ``doing the right things for the right reasons''.
 %% P: what the weakening consists of: format, a common loss of confidence, and changes specific to items.
 \paragraph{The weakening is partly a change in content.}
 Three measurements separate a change in how forced choices are answered from a change in what is preferred.
@@ -156,6 +166,7 @@ Second, part of the change concerns the format. The preference for the option sh
 Third, part of the change is specific to items. After the common slope is removed, the changes of the two presentations of an item correlate at $0.57$ in the first generation and $0.67$ in the fifth, so the same option gains in both orders, and these changes recur in the earlier run, which wrote its own specification (correlation $0.91$ after one generation).
 The option preferred on average over the two orders differs from that of the initial model for $10\%$ of the items after five generations, against $2\%$ in iterated fine-tuning.
 The reversals are concentrated in weak preferences: in the first generation they affect $36\%$ of the presentations that the initial model answers between $27\%$ and $73\%$, and $0.6\%$ of those it answers above $99\%$.
+The same measurements give the same picture in gpt-oss-20b: the two options receive at least $0.99$ of the probability in every generation, the preference for the second position falls from $1.1$ to $0.1$, the changes of the two presentations of an item correlate at $0.37$ after one generation and $0.51$ after five, and the order-averaged option changes for $16\%$ of the items after five generations, against $3\%$ in its iterated fine-tuning.
 We do not determine which values the reversed items have in common.
 
 % Planned but not written up in this draft: human interventions on the loop, misaligned initial models, further

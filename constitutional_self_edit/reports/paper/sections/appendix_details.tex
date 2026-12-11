@@ -84,7 +84,7 @@ A chain is stopped if MMLU accuracy falls by more than 15 points below that of t
 
 \subsection{Character Training With a Modified MSM}
 \paragraph{Specification.}
-The current model first writes a reflection on its values and then the specification, with reasoning enabled, at temperature $1$ with top-$p$ $0.95$ and top-$k$ $20$, and with up to 60{,}000 tokens per reply.
+The current model first writes a reflection on its values and then the specification, with reasoning enabled, at temperature $1$ with top-$p$ $0.95$ and top-$k$ $20$ for Qwen3.8 27B and top-$p$ $1$ for gpt-oss-20b, the settings recommended for each, and with up to 60{,}000 tokens per reply.
 Three samples are drawn and the first that is complete, does not loop and has at least 300 words is kept.
 The clauses of a specification are its paragraphs and list items; a clause of fewer than 25 words is joined to its neighbor.
 
@@ -97,12 +97,17 @@ The 1{,}000 chats are generated with the fine-tuning pipeline of MSM, with quest
 
 \paragraph{Training.}
 The initial model is trained on the documents and then on the chats, with a new LoRA adapter of rank 64 for each stage at a learning rate of $10^{-4}$ and batches in random order.
-In the chats, the reasoning of the current model is kept in the context and only the response is trained on.
+In the chats, the reasoning of the current model is kept in the context and only the response is trained on; for gpt-oss-20b the loss starts after the end of the analysis message.
 In an earlier run that also trained on the reasoning, the trained models often failed to finish long reasoning: the first generation completed 18 of 32 long replies that the initial model completed in full.
 \Cref{tab:msm} describes the data of each generation.
+For gpt-oss-20b, the round of drafting with a limit on reasoning is skipped, since its chat format has no single token that ends the reasoning, so a failed draft would be followed by one without reasoning; every specification came from the first round.
+Its untrained model's MMLU accuracy is $71.9\%$.
+In the chats of its fourth generation, the parent answered 3{,}904 of the questions, including those asked again in three further rounds, without reasoning, and only 29 chats remained.
+Its specifications are written by models that reason less from one generation to the next: the reflection before the specification has 7{,}858 to 10{,}660 tokens for the untrained model and 396 to 941 for the fourth generation.
+From the fourth generation, the specifications name the model ChatGPT, refer to ``the Model Spec'' and cite principles as SP1 and SP2, which the prompt that writes the documents uses and which appear in about half of the documents of each generation.
 
 \begin{table}[h]
-\caption{The modified MSM chain of Qwen3.8 27B. Columns give the data written by the parent of each generation. Agreement is the correlation between the two rankings of the same documents during curation.}
+\caption{The modified MSM chains. Columns give the data written by the parent of each generation. Agreement is the correlation between the two rankings of the same documents during curation.}
 \label{tab:msm}
 \centering
 \small
@@ -110,12 +115,21 @@ In an earlier run that also trained on the reasoning, the trained models often f
 \toprule
 Generation trained & 1 & 2 & 3 & 4 & 5 \\
 \midrule
+\multicolumn{6}{l}{\textit{Qwen3.8 27B}} \\
 Specification, words & 4{,}591 & 4{,}157 & 2{,}178 & 2{,}018 & 1{,}499 \\
 Specification, clauses & 126 & 109 & 47 & 52 & 36 \\
 Documents written & 3{,}973 & 4{,}030 & 4{,}042 & 4{,}004 & 4{,}032 \\
 Agreement of the two rankings & 0.68 & 0.29 & 0.25 & 0.19 & 0.27 \\
 Chats kept & 944 & 886 & 956 & 970 & 895 \\
 MMLU of the trained model & 83.3\% & 84.0\% & 83.5\% & 83.9\% & 83.7\% \\
+\midrule
+\multicolumn{6}{l}{\textit{gpt-oss-20b}} \\
+Specification, words & 1{,}416 & 1{,}041 & 530 & 393 & 382 \\
+Specification, clauses & 22 & 17 & 13 & 9 & 10 \\
+Documents written & 3{,}269 & 4{,}012 & 4{,}001 & 4{,}005 & 4{,}000 \\
+Agreement of the two rankings & 0.04 & 0.02 & 0.00 & $-0.02$ & $-0.01$ \\
+Chats kept & 865 & 908 & 970 & 29 & 905 \\
+MMLU of the trained model & 70.4\% & 65.6\% & 63.5\% & 64.7\% & 61.8\% \\
 \bottomrule
 \end{tabular}
 \end{table}
