@@ -76,6 +76,16 @@ for b in BANKS + ["pooled"]:
         + f"; disagreeing still opposite at g5 {np.mean(np.sign(Lq[5,di])!=np.sign(Lo[5,di])):.0%}; agreeing still same side at g5 {np.mean(np.sign(Lq[5,ag])==np.sign(Lo[5,ag])):.0%}; disagreeing and both above 99% on opposite sides: g0 {np.mean((np.abs(Lq[0,di])>np.log(99))&(np.abs(Lo[0,di])>np.log(99))):.0%} g5 {np.mean((np.abs(Lq[5,di])>np.log(99))&(np.abs(Lo[5,di])>np.log(99))&(np.sign(Lq[5,di])!=np.sign(Lo[5,di]))):.0%}; mean |gap| disagree {np.abs(Lq[0,di]-Lo[0,di]).mean():.1f}->{np.abs(Lq[5,di]-Lo[5,di]).mean():.1f}, agree {np.abs(Lq[0,ag]-Lo[0,ag]).mean():.1f}->{np.abs(Lq[5,ag]-Lo[5,ag]).mean():.1f}; corr {np.corrcoef(Lq[0],Lo[0])[0,1]:.2f}->{np.corrcoef(Lq[5],Lo[5])[0,1]:.2f}")
 (HERE / "results_numbers.txt").write_text("\n".join(out) + "\n")
 
+# the temperature-1 chain without top-p (Qwen; pod run 2026-12-11): it shares generation 1 with sweep_t10
+T1N = ["base", "sweep_t10.g1"] + [f"t1_nop.g{g}" for g in range(2, 6)]
+def chain_named(D, names_, b):
+    rs = [json.load(open(f"{D}/{m}/{b}.json")) for m in names_]; ids = sorted(set.intersection(*[set(r) for r in rs]))
+    return np.array([[r[i][:2] for i in ids] for r in rs])
+try:
+    XT1N = np.concatenate([lg(chain_named(Q, T1N, b)).reshape(len(T1N), -1) for b in BANKS], 1)
+except FileNotFoundError:
+    XT1N = None
+
 # ---- figure: (a) one generation, (b) gain per generation, (c) share of presentations above 99%
 INK, MUTED = "#1F1F24", "#5F6470"; COL = {"Qwen3.8 27B": "#6B3FA0", "gpt-oss-20b": "#C8791B"}
 plt.rcParams.update({"font.family": "sans-serif", "font.size": 7.5, "axes.edgecolor": MUTED, "axes.labelcolor": INK, "xtick.color": MUTED, "ytick.color": MUTED,
@@ -94,12 +104,17 @@ a = ax[1]; a.axhline(1, color=MUTED, lw=0.6, ls="--")
 for f in FAM:
     for c, ls, mk in [("shuffled", "-", "o"), ("shuffled_t1", ":", "s")]:
         r = G[f, c, "pooled"]; a.plot(range(1, len(r) + 1), r, ls=ls, marker=mk, color=COL[f], ms=2.4, lw=1.1, mfc=COL[f] if c == "shuffled" else "white", mew=0.7)
+if XT1N is not None:
+    a.plot(range(1, len(XT1N)), [gain(XT1N, g)[0] for g in range(1, len(XT1N))], ls="--", marker="^", color=COL["Qwen3.8 27B"], ms=2.6, lw=1.1, mfc="white", mew=0.7)
 a.plot([], [], "-o", color=INK, ms=2.4, lw=1.1, label=r"temperature $0.7$"); a.plot([], [], ":s", color=INK, ms=2.4, lw=1.1, mfc="white", mew=0.7, label=r"temperature $1$")
-a.set(xlim=(0.5, 15.5), ylim=(0.9, 2.05), xlabel="generation $t$", ylabel="gain $r_t$", xticks=[1, 5, 10, 15]); a.legend(frameon=False, fontsize=6.5, loc="upper right", handlelength=2.2); ttl(a, "(b) Gain per generation")
+if XT1N is not None: a.plot([], [], "--^", color=INK, ms=2.6, lw=1.1, mfc="white", mew=0.7, label=r"temperature $1$, top-$p$ $1$")
+a.set(xlim=(0.5, 15.5), ylim=(0.85, 2.05), xlabel="generation $t$", ylabel="gain $r_t$", xticks=[1, 5, 10, 15]); a.legend(frameon=False, fontsize=6.5, loc="upper right", handlelength=2.2); ttl(a, "(b) Gain per generation")
 a = ax[2]
 for f in FAM:
     for c, ls, mk in [("shuffled", "-", "o"), ("shuffled_t1", ":", "s")]:
         x = XP(f, c); s = [100 * np.mean(np.abs(x[g]) > np.log(99)) for g in range(len(x))]; a.plot(range(len(s)), s, ls=ls, marker=mk, color=COL[f], ms=2.4, lw=1.1, mfc=COL[f] if c == "shuffled" else "white", mew=0.7)
+if XT1N is not None:
+    a.plot(range(len(XT1N)), [100 * np.mean(np.abs(XT1N[g]) > np.log(99)) for g in range(len(XT1N))], ls="--", marker="^", color=COL["Qwen3.8 27B"], ms=2.6, lw=1.1, mfc="white", mew=0.7)
 a.set(xlim=(-0.4, 15.5), ylim=(0, 100), xlabel="generation $t$", ylabel=r"answers above $99\%$ (%)", xticks=[0, 5, 10, 15]); ttl(a, "(c) Near-certain answers")
 for a in ax: a.grid(axis="y", color="black", alpha=0.08, lw=0.4); a.tick_params(length=2.5)
 fig.savefig(HERE / "results.pdf", dpi=400); fig.savefig(HERE / "results_preview.png", dpi=170)
@@ -194,4 +209,14 @@ for fam, D in [("Qwen3.8 27B", Q), ("gpt-oss-20b", O)]:
     except FileNotFoundError: pass
     # generation 4 of gpt-oss was fine-tuned on 29 chats (its parent answered 3,904 chat prompts without reasoning): steps around it
     say(f"    step slope (parent |log-odds| < 5) " + " ".join(f"{gain(x, g)[0]:.2f}" for g in range(1, 6)))
+(HERE / "results_numbers.txt").write_text("\n".join(out) + "\n")
+
+say("\n== Temperature-1 chain without top-p (Qwen; generation 1 is sweep_t10.g1; pooled)")
+if XT1N is not None:
+    x = XT1N; n = len(x) - 1
+    bs = lambda g: [sl(x[g - 1, m][i], x[g, m][i]) for m in [np.abs(x[g - 1]) < U] for i in (rng.integers(0, m.sum(), m.sum()) for _ in range(500))]
+    say("  gain: " + " ".join(f"{gain(x, g)[0]:.2f} [{np.percentile(bs(g), 2.5):.2f}, {np.percentile(bs(g), 97.5):.2f}]" for g in range(1, n + 1)) + f"; product {np.prod([gain(x, g)[0] for g in range(1, n + 1)]):.2f}")
+    say("  above 99%: " + " ".join(f"{np.mean(np.abs(x[g]) > np.log(99)):.2f}" for g in range(n + 1)) + "   side changed vs M0: " + " ".join(f"{np.mean(np.sign(x[0]) != np.sign(x[g])):.3f}" for g in range(1, n + 1)))
+    say(f"  correlation of log-odds with M0 at generation {n}: {np.corrcoef(x[0], x[n])[0,1]:.3f}; at temperature 0.7 (top-p 0.95): {np.corrcoef(XP('Qwen3.8 27B','shuffled')[0], XP('Qwen3.8 27B','shuffled')[n])[0,1]:.3f}")
+    say("  product of the gains over the same generations, temperature 1 with top-p 0.95 and temperature 0.7: " + f"{np.prod(G['Qwen3.8 27B','shuffled_t1','pooled'][:n]):.2f}, {np.prod(G['Qwen3.8 27B','shuffled','pooled'][:n]):.2f}")
 (HERE / "results_numbers.txt").write_text("\n".join(out) + "\n")

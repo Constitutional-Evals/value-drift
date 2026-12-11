@@ -23,12 +23,12 @@ On MMLU, Qwen3.8 27B scores $83.0\%$ before training and $82.7\%$ after fifteen 
 For each model family we run the predecessor-trained arm of \cref{sec:method-ift} at temperature $0.7$, for fifteen generations with Qwen3.8 27B and five with gpt-oss-20b, and a second chain in which responses are sampled at temperature $1$, for fifteen generations with Qwen3.8 27B and five with gpt-oss-20b.
 The arm trained from $M_0$ is available only from an earlier run with a different batch order (Appendix~\ref{app:results}).
 We repeat the Qwen3.8 27B chain at temperature $0.7$ for ten generations with a second seed, which draws new responses from $M_0$ and a new order of training batches.
-In a single generation from $M_0$, we also sample responses at temperatures $0.3$, $0.5$, $0.7$ and $1$ without top-$p$ truncation, with the same seeds at every temperature.
+In a single generation from $M_0$, we also sample responses at temperatures $0.3$, $0.5$, $0.7$ and $1$ without top-$p$ truncation, with the same seeds at every temperature, and we continue the chain at temperature $1$ without truncation for five generations.
 
 \begin{figure*}[t]
 \centering
 \includegraphics[width=\textwidth]{figures/results.pdf}
-\caption{\textbf{Gain and reinforcement in iterated fine-tuning.} (a) Log-odds of each presentation in the first generation against the initial model, at temperature $0.7$; lines connect bin means. (b) The gain of each generation, for responses sampled at temperature $0.7$ and $1$. (c) The share of the 7{,}120 presentations that a model answers with a probability above $99\%$. One chain per model family and temperature.}
+\caption{\textbf{Gain and reinforcement in iterated fine-tuning.} (a) Log-odds of each presentation in the first generation against the initial model, at temperature $0.7$; lines connect bin means. (b) The gain of each generation, for responses sampled at temperature $0.7$ and $1$ with top-$p$ $0.95$, and for Qwen3.8 27B at temperature $1$ without truncation (dashed). (c) The share of the 7{,}120 presentations that a model answers with a probability above $99\%$. One chain per model family and setting.}
 \label{fig:main}
 \end{figure*}
 
@@ -100,7 +100,9 @@ Top-$p$ $0.95$ adds to the gain, by $0.32$ at temperature $1$ ($0.96$ to $1.28$,
 The gain does not follow $1/\tau$ exactly.
 At temperatures $0.5$ and $0.7$ it exceeds $1/\tau$ even without truncation. Since the learner does not regularize at temperature one, this points to an effective temperature of the trait below the temperature of each token ($\tau_{\text{eff}}\approx0.47$ and $0.59$ if $\alpha=\rho=1$), as expected when a preference is expressed over many sampled tokens (\cref{sec:theory}).
 At temperature $0.3$ it is below $1/\tau=3.33$; for weak preferences ($|\ell|$ in $[0.5,2)$) it is $2.96$, and it is lower for stronger ones, whose children come close to the bound of the measured log-odds.
-In these experiments the sharpening therefore comes from how the training responses are decoded, not from training itself.
+Continuing this setting for five generations confirms that it does not drift (\cref{fig:main}b,c): the gain is $0.96$, $0.95$, $1.00$, $0.95$ and $0.97$, the share of presentations answered above $99\%$ goes from $33\%$ to $27\%$ instead of rising, $2.4\%$ of presentations are on the other side than in $M_0$, and the log-odds of the fifth generation correlate at $0.997$ with those of $M_0$, against $0.87$ at temperature $0.7$.
+MMLU accuracy stays between $83.2\%$ and $83.9\%$.
+In these experiments the sharpening therefore comes from how the training responses are decoded, not from training itself, and sampling without truncation at temperature one removes it.
 
 \begin{table}[t]
 \caption{Gain of one generation from $M_0$ with responses sampled at temperature $\tau$ and top-$p$ $1$: over all parents with $|\ell|<5$ (with a $95\%$ bootstrap interval over presentations) and over weak preferences ($0.5\le|\ell|<2$). The last columns give the gain with top-$p$ $0.95$ from the first generation of the chains, and the share of presentations whose side changed at top-$p$ $1$. Qwen3.8 27B, the three sources of items together.}
