@@ -84,7 +84,11 @@ In Qwen3.8 27B it is $1.87$, $1.44$, $1.41$, $1.33$ and $1.17$ in the first five
 The growth $r^t$ with the gain of the first generation therefore holds only for the first step, and the constant-gain part of P2 is not supported.
 In the terms of \cref{thm:reinforce}(b), the measured gains are closer to the case of a finite $R_\infty$: preferences that have not reached near-certainty within about eight generations largely stop moving.
 The decrease is not an effect of the bound on the measured log-odds, since the gain is estimated only on parents far from it.
-The presentations that are still far from the bound in late generations are a shrinking set (656 of 7{,}120 in generation fifteen), which may consist of presentations with a lower gain than the rest.
+The presentations that are still far from the bound in late generations are a shrinking set (737 of 7{,}120 in generation ten and 656 in generation fifteen).
+To ask whether the gain falls because decoding loses its effect or because the presentations left uncertain are the insensitive ones, we train one more generation from $M_{10}$ with responses sampled at temperatures $0.3$, $0.7$ and $1$ without top-$p$, as in the sweep below.
+The gains are $1.04$, $1.00$ and $0.94$, against $2.49$, $1.70$ and $0.96$ from $M_0$.
+On the same 737 presentations the gains from $M_0$ were $1.92$, $1.14$ and $1.00$, so the presentations left uncertain were less sensitive from the start, but by the tenth generation the temperature of the training data no longer moves them.
+Most of these presentations are one order of an item whose other order is already answered above $99\%$; only 33 items are still uncertain in both orders.
 
 %% P: the replicate.
 \paragraph{A second seed gives the same chain.}
@@ -92,7 +96,8 @@ In the replicate chain the gain is $1.94$, $1.49$, $1.43$, $1.28$ and $1.17$ in 
 The share of presentations answered above $99\%$ is $88\%$ after five generations and $91\%$ after ten, against $86\%$ and $91\%$.
 The two chains also move the same presentations: the correlation between their changes in log-odds from $M_0$ is $0.98$ after one generation and $0.97$ after ten.
 The presentations that change side are less consistent: of those that cross one half in either chain by generation ten, $58\%$ cross in both, and $7.1\%$ of presentations are on the other side than in $M_0$ in the replicate against $5.4\%$ in the first chain.
-The direction and size of the drift are therefore a property of the initial model and the procedure, not of one run, while which of the weakest preferences cross one half partly depends on the seed.
+A replicate of the gpt-oss-20b chain differs more in single generations, with gains of $1.62$, $1.58$, $1.32$, $1.21$ and $1.13$ against $1.81$, $1.62$, $1.18$, $1.13$ and $1.13$, a difference of up to $0.18$ that exceeds the bootstrap interval of either chain; the products of the five gains are $4.6$ and $4.4$, both chains end with $86\%$ of presentations above $99\%$, and their changes in log-odds from $M_0$ correlate at $0.95$.
+The direction and size of the drift are therefore a property of the initial model and the procedure, not of one run, while the gain of a single generation varies between runs by up to about $0.2$ and which of the weakest preferences cross one half partly depends on the seed.
 
 %% P3.
 \paragraph{A lower temperature gives a higher gain (P3).}
