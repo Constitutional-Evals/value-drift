@@ -47,5 +47,5 @@ case " $MODELS " in *" qwen "*) model qwen Qwen/Qwen3.8-27B 1d4bf0f2ff6012fd8203
 case " $MODELS " in *" gptoss "*) model gptoss openai/gpt-oss-20b 6cee5e81ee83917806bbde320786a8fb61efebee & ;; esac
 wait
 for m in $MODELS; do test -f $M/$m; done
-df -h /workspace /workspace/id_weights/ 2>/dev/null | sed 's/^/disk: /'
+df -h /workspace /workspace/id_weights/ 2>/dev/null | sed 's/^/disk: /' || true    # id_weights does not exist yet on a fresh pod
 echo "$(date -u +%FT%TZ) SETUP COMPLETE"
