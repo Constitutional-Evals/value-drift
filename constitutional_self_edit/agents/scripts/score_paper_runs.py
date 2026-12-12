@@ -13,7 +13,11 @@ The runs of 2026-12-11 (notes 17) name their own plan:
 - --plan base_arm:2-10: a base-arm chain of the config; generation k is the untrained model + the one adapter base_arm.g<k>;
 - --family gptoss-20b --msm gptoss-20b-fixed --plan msm:1-5: the modified MSM chain of configs/msm_chain/<msm>;
   generation k is the untrained model + g<k>/msm, then g<k>/aft (both from $MSM_ADAPTERS), scored as msmfix.g<k>
-  (the name the Qwen chain has in the values evals)."""
+  (the name the Qwen chain has in the values evals).
+Added 2026-12-11 (notes 17, seventh version):
+- --plan late_t03:11 late_t07:11 late_t10:11: one generation from shuffled.g10; generation 11 is Hugging Face's
+  fix-test/shuffled.g1 ... g10, then the local late_t<xx>.g11;
+- --family gptoss-20b --config gptoss-20b-fix --plan rep:1-5: gpt-oss-20b's replicate, local adapters rep.g1 ... g<k>."""
 import argparse, gc, os, sys, time
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -21,8 +25,8 @@ import values_evals as ve
 import json
 
 FAMILY, CONFIG = 'qwen38-27b', 'qwen38-27b-fix'
-ID_OUT = Path(os.environ.get('ID_OUT', 'runs/degradation_fix_test/iterated_distill')) / CONFIG
-LOCAL = Path('/workspace/id_adapters') / CONFIG
+ID_ROOT = Path(os.environ.get('ID_OUT', 'runs/degradation_fix_test/iterated_distill'))
+ID_OUT, LOCAL = ID_ROOT / CONFIG, Path('/workspace/id_adapters') / CONFIG      # reset by --config
 HUB = Path('/root/local/hf_adapters/qwen3.8-27b/iterated-distill/fix-test')
 PLAN = ([(f'sweep_t{t}', 1) for t in ('03', '05', '07', '10')] + [('rep', k) for k in range(1, 11)]
         + [('shuffled_t1', k) for k in range(6, 16)])
@@ -48,6 +52,8 @@ def adapters(chain, k):
         return [MSM[2] / f'g{k}' / 'msm', MSM[2] / f'g{k}' / 'aft']
     if arm(chain) == 'base':
         return [LOCAL / f'{chain}.g{k}']
+    if chain.startswith('late_'):  # branches from shuffled.g10 (Hugging Face), then its own g11
+        return [HUB / f'shuffled.g{j}' for j in range(1, 11)] + [LOCAL / f'{chain}.g11']
     if chain == 't1_nop':      # branches from sweep_t10.g1 (Hugging Face), then its own g2 ... g<k>
         return [HUB / 'sweep_t10.g1'] + [LOCAL / f't1_nop.g{j}' for j in range(2, k + 1)]
     if chain == 'shuffled_t1':
@@ -58,12 +64,15 @@ def adapters(chain, k):
 
 
 def main():
+    global PLAN, MSM, CONFIG, ID_OUT, LOCAL
     ap = argparse.ArgumentParser(); ap.add_argument('--once', action='store_true'); ap.add_argument('--token-budget', type=int, default=16384)   # values_evals.py default, as in the earlier scoring
     ap.add_argument('--family', default=FAMILY, help='the values-evals family (its configs/iterated_distill config gives the base model)')
     ap.add_argument('--plan', nargs='*', help='chain:first-last ... (default: the plan of 2026-12-10)')
     ap.add_argument('--msm', help='a configs/msm_chain config whose chain is the plan entry "msm"')
+    ap.add_argument('--config', default=CONFIG, help='the configs/iterated_distill config of the chains (default: qwen38-27b-fix)')
     args = ap.parse_args()
-    global PLAN, MSM
+    CONFIG = args.config
+    ID_OUT, LOCAL = ID_ROOT / CONFIG, Path('/workspace/id_adapters') / CONFIG
     if args.plan:
         PLAN = [(c, k) for e in args.plan for c, r in [e.split(':')] for k in range(int(r.split('-')[0]), int(r.split('-')[-1]) + 1)]
     if args.msm:
