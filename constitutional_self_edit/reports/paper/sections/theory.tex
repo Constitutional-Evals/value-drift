@@ -1,11 +1,12 @@
-\section{Theory: Values Drift Toward Extremes}
+\section{A Model of Value Drift}
 \label{sec:theory}
 
 %% P: the frame: iterated learning, the regularization finding, what this section does.
 Iterated learning studies how a language changes when it is transmitted along a chain of learners, each of whom learns from the output of the previous one \cite{kirby2001}.
 RSI has the same structure, with models in place of learners.
 A central finding of this literature is regularization: learners exposed to inconsistent input tend to produce the majority variant more consistently than their input did \cite{hudsonkam2005,singleton2004}, and when such learners are chained, a weak preference can develop into a categorical rule \cite{kirby2007innateness,reali2009,smith2010}.
-In this section we formalize the same effect for the behavior of language models and derive its consequences over many generations.
+In this section we give a simple model of the same effect for language models.
+Its purpose is measurement: it reduces a generation to one number, the gain, that can be estimated from a single generation and that separates what the sampling of the training data contributes from what the learner contributes, and it states what the gains imply over many generations.
 
 \begin{figure*}[t]
   \centering
@@ -57,8 +58,8 @@ The gain does not need to be assumed in our experiments: it can be estimated in 
 \subsection{Traits Are Reinforced Across Generations}
 \label{sec:theory-law}
 
-%% P: the theorem.
-\begin{theorem}[Reinforcement]
+%% P: the proposition.
+\begin{proposition}[Reinforcement]
 \label{thm:reinforce}
 Under \cref{ass:gain}, for every generation $t$,
 \begin{equation}
@@ -74,10 +75,10 @@ so that a trait never crosses one half. Moreover, if $p_0\neq\tfrac12$ and $r_t\
 t\ \ge\ \frac{\ln\!\big(L_\varepsilon/|\ell_0|\big)}{\ln r},\qquad\text{where } L_\varepsilon=\ln\frac{1-\varepsilon}{\varepsilon}.
 \]
 \end{enumerate}
-\end{theorem}
+\end{proposition}
 
 %% P: interpretation with numbers: geometric growth; the limit depends on the side, the time on the strength; slow start.
-The proof is given in Appendix~\ref{app:proofs}.
+The proposition follows directly from \cref{ass:gain}, and the proof is given in Appendix~\ref{app:proofs}; the empirical content lies in the assumption, which we test as P1, and in the size of the gains, which we measure.
 \Cref{thm:reinforce} states that every generation with a gain above one moves a trait further toward the response the initial model favors, and that with a constant gain the log-odds grow geometrically.
 For example, with $r=1.5$, a model that accepts a change to its goals $60\%$ of the time is followed by models that accept $65\%$, $71\%$, $80\%$, $89\%$, $96\%$ and $99\%$ of the time, while a model that starts at $40\%$ is driven toward zero at the same rate (\cref{fig:theory}b).
 Part (a) shows that the direction in which a trait moves is determined only by which response the initial model favors.

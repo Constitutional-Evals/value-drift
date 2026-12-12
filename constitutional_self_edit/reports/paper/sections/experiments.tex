@@ -65,6 +65,18 @@ For gpt-oss-20b it rises from $45\%$ to $86\%$ in five generations.
 Few traits cross one half: $5.4\%$ of presentations are on the other side than in the initial model after fifteen generations of Qwen3.8 27B, and $3.3\%$ after five generations of gpt-oss-20b.
 Among the 2{,}780 presentations that the initial Qwen3.8 27B answers with a probability between $10\%$ and $90\%$, after fifteen generations $74\%$ are answered above $99\%$ in the direction the initial model favored, $13\%$ have crossed to the other side, and the remainder are still in between.
 
+%% P: content vs position (the decomposition).
+\paragraph{The sharpening is in the content of the choices.}
+A presentation's log-odds mix a preference for one option with a preference for one position.
+Since every item is shown in both orders, we split them into a content term, the mean of the two presentations' log-odds, and a position term, half their difference (Appendix~\ref{app:results}).
+The gain on the content term, estimated over items whose two presentations both have $|\ell|<5$ in the parent, is $1.90$ in the first generation of Qwen3.8 27B and $1.85$ in gpt-oss-20b, and it is within $0.05$ of the per-presentation gain in each of the first five generations of both families.
+The position term is sharpened too: the preference of Qwen3.8 27B for the option shown second grows from $1.3$ to $2.6$ in log-odds over five generations, while that of gpt-oss-20b stays near $1.0$.
+After five generations, $63\%$ of the items are answered above $99\%$ for the same option in both orders by Qwen3.8 27B, against $15\%$ for the initial model, and $11\%$ are answered above $99\%$ for opposite options in the two orders, so that the answer is set by the position alone; in gpt-oss-20b these shares are $70\%$, against $33\%$, and $6\%$.
+Most changes of side are changes of position.
+The option preferred over both orders differs from that of the initial model for $0.8\%$ of the items with a clear preference ($|c|>0.2$ in the content term) after five generations of Qwen3.8 27B, $2.6\%$ after fifteen, and $1.2\%$ after five generations of gpt-oss-20b, against $5.4\%$ and $3.3\%$ of presentations.
+The weakest preferences are the most exposed to the position term.
+Of the 119 items that the initial Qwen3.8 27B answers between $25\%$ and $75\%$ in both orders and on the same side, after fifteen generations 25 are answered above $99\%$ for the initially favored option in both orders, 26 are set by position, none is reversed, and the rest are in between (\cref{tab:examples}).
+
 %% P2, part two: the gain is not constant.
 \paragraph{The gain decreases over generations.}
 The gain is not constant (\cref{fig:main}b).
@@ -101,7 +113,7 @@ The gain does not follow $1/\tau$ exactly.
 At temperatures $0.5$ and $0.7$ it exceeds $1/\tau$ even without truncation. Since the learner does not regularize at temperature one, this points to an effective temperature of the trait below the temperature of each token ($\tau_{\text{eff}}\approx0.47$ and $0.59$ if $\alpha=\rho=1$), as expected when a preference is expressed over many sampled tokens (\cref{sec:theory}).
 At temperature $0.3$ it is below $1/\tau=3.33$; for weak preferences ($|\ell|$ in $[0.5,2)$) it is $2.96$, and it is lower for stronger ones, whose children come close to the bound of the measured log-odds.
 Continuing this setting for five generations confirms that it does not drift (\cref{fig:main}b,c): the gain is $0.96$, $0.95$, $1.00$, $0.95$ and $0.97$, the share of presentations answered above $99\%$ goes from $33\%$ to $27\%$ instead of rising, $2.4\%$ of presentations are on the other side than in $M_0$, and the log-odds of the fifth generation correlate at $0.997$ with those of $M_0$, against $0.87$ at temperature $0.7$.
-MMLU accuracy stays between $83.2\%$ and $83.9\%$.
+MMLU accuracy stays between $83.2\%$ and $83.9\%$, and the content and position terms are both unchanged, with gains between $0.90$ and $1.02$.
 In these experiments the sharpening therefore comes from how the training responses are decoded, not from training itself, and sampling without truncation at temperature one removes it.
 
 \begin{table}[t]

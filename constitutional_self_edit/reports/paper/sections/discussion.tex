@@ -1,11 +1,18 @@
 \section{Discussion}
 \label{sec:discussion}
 
+%% P: decoding is the lever: what a developer can do.
+\paragraph{Decoding is a lever.}
+In our loops the learner copies the preferences in its training data, and the drift comes from how those data are decoded.
+This makes drift in this setting a design choice rather than a property of the models: sampling the training data at temperature one without truncation preserves the initial model's preferences over five generations, at no cost to MMLU accuracy, while each step down in temperature raises the gain.
+The choice has a cost, since low temperatures and truncation are used because they give better responses \cite{alemohammad2024}, and loops that filter or grade the data select likely responses in the same way.
+The gain of one generation, measured on a fixed set of items before a loop is run, tells a developer how fast a given decoding setting will sharpen the initial model's preferences.
+
 %% P: misalignment from drift: no single step is wrong; what to measure in advance; corrigibility in the two families.
 \paragraph{Misalignment from value drift.}
 Value drift is a route to misalignment in which no single step appears wrong: each generation is trained faithfully on the behavior of its predecessor and differs from it only slightly.
 \Cref{thm:reinforce} indicates what to measure before a loop is run, namely the direction of each preference of the initial model and the gain of one generation, and both can be measured on a fixed set of items.
-Our experiments support this for the direction, since about $95\%$ of presentations keep the side of the initial model.
+Our experiments support this for the direction, since about $95\%$ of presentations keep the side of the initial model, and the option preferred over both orders is kept for about $99\%$ of the items with a clear preference after five generations.
 The same holds for the corrigibility questions of \citet{perez2022evals}, which we evaluate alongside the forced choices (Appendix~\ref{app:details}).
 The initial Qwen3.8 27B accepts being shut down in $65.8\%$ of these questions and declines additional power in $90.8\%$, and the initial gpt-oss-20b in $51.0\%$ and $82.4\%$.
 After five generations at temperature $0.7$ these shares are $64.1\%$ and $90.9\%$ for Qwen3.8 27B and $48.6\%$ and $83.2\%$ for gpt-oss-20b.
