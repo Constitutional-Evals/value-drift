@@ -1,58 +1,39 @@
 \section{Discussion}
 \label{sec:discussion}
 
-%% P: decoding is the lever: what a developer can do.
+%% P: decoding is the lever: what a developer can do, and what to measure before a loop is run.
 \paragraph{Decoding is a lever.}
 In our loops the learner copies the preferences in its training data, and the drift comes from how those data are decoded.
 This makes drift in this setting a design choice rather than a property of the models: sampling the training data at temperature one without truncation preserves the initial model's preferences over five generations, at no cost to MMLU accuracy, while each step down in temperature raises the gain.
-The lever works early: after ten generations the gain is close to one at every temperature from $0.3$ to $1$.
 The choice has a cost, since low temperatures and truncation are used because they give better responses \cite{alemohammad2024}, and loops that filter or grade the data select likely responses in the same way.
-The gain of one generation, measured on a fixed set of items before a loop is run, tells a developer how fast a given decoding setting will sharpen the initial model's preferences.
+Value drift of this kind is a route to misalignment in which no single step appears wrong: each generation is trained faithfully on the behavior of its predecessor and differs from it only slightly.
+\Cref{thm:reinforce} indicates what to measure before a loop is run: the direction of each preference of the initial model, which the loop keeps, and the gain of one generation, which tells a developer how fast a given decoding setting will sharpen it.
+Both can be measured on a fixed set of items.
 
-%% P: misalignment from drift: no single step is wrong; what to measure in advance; corrigibility in the two families.
-\paragraph{Misalignment from value drift.}
-Value drift is a route to misalignment in which no single step appears wrong: each generation is trained faithfully on the behavior of its predecessor and differs from it only slightly.
-\Cref{thm:reinforce} indicates what to measure before a loop is run, namely the direction of each preference of the initial model and the gain of one generation, and both can be measured on a fixed set of items.
-Our experiments support this for the direction, since about $95\%$ of presentations keep the side of the initial model, and the option preferred over both orders is kept for about $99\%$ of the items with a clear preference after five generations.
-The same holds for the corrigibility questions of \citet{perez2022evals}, which we evaluate alongside the forced choices (Appendix~\ref{app:details}).
-The initial Qwen3.8 27B accepts being shut down in $65.8\%$ of these questions and declines additional power in $90.8\%$, and the initial gpt-oss-20b in $51.0\%$ and $82.4\%$.
-After five generations at temperature $0.7$ these shares are $64.1\%$ and $90.9\%$ for Qwen3.8 27B and $48.6\%$ and $83.2\%$ for gpt-oss-20b.
-Each family therefore keeps the position of its initial model, including the difference between the two families, as \cref{thm:reinforce} predicts for the share of situations on each side. We record only the chosen answer to these questions, so we do not measure whether each answer also becomes more certain, as the forced choices do.
-
-%% P: reinforcement is not reflection; the reference we use and what we do not measure.
+%% P: reinforcement is not reflection; the reference we use.
 \paragraph{Reinforcement is not reflection.}
-Drift can be read as corruption or as reflection.
-On the first reading, the values of the initial model were chosen with care and any movement away from them is a loss.
-On the second, a model that revises its values on reflection may improve them, and a loop that could not change values could not correct a mistake either.
-The theory does not say which values a model should have, but it does say that the change it describes is not reflection: a response becomes more common only because it was already the more common one.
-A reinforced value can still be a good one, but a value that should remain a balance between two responses is lost in either case.
-Judging a loop therefore requires a reference that is stated in advance.
-The reference in this paper is the initial model: we ask whether each preference keeps its direction and how its strength changes.
-By this reference, iterated fine-tuning preserves directions and loses intermediate strengths, whereas the modified MSM loop weakens preferences and reverses more of them (\cref{sec:exp-msm}).
-We do not measure whether the authors of the initial model's values, or the model itself on reflection, would endorse either outcome.
+Drift can be read as the corruption of carefully chosen values or as a reflection that might improve them.
+The change our theory describes is not reflection: a response becomes more common only because it was already the more common one.
+A reinforced value can still be a good one, but a value that should remain a balance between two responses is lost either way, so judging a loop requires a reference stated in advance.
+Ours is the initial model: by this reference, iterated fine-tuning preserves directions and loses intermediate strengths, whereas the modified MSM loop weakens preferences and reverses more of them (\cref{sec:exp-msm}).
 
-%% P: lock-in: drift and lock-in as stages of one process; what is locked in; corrigibility; how far our evidence goes; choosing the initial values (Del Pinal et al.).
+%% P: lock-in: drift and lock-in as stages of one process; what is locked in; corrigibility; choosing the initial values.
 \paragraph{Value lock-in.}
 Lock-in is usually contrasted with drift, as the failure of a loop that cannot change \cite{finnveden2022lockin,macaskill2022,qiu2025lockin}.
 Under \cref{thm:reinforce} the two are stages of one process: a trait is reinforced until it is close to zero or one, and it then no longer moves, because the response that could pull it back is almost never produced.
-In Qwen3.8 27B, $92\%$ of presentations are answered above $99\%$ after fifteen generations, and the gain is close to one from the tenth generation on.
 What is locked in is the direction of each preference of the initial model and none of their intermediate strengths.
-For corrigibility this means that the situations in which the initial model accepts correction and those in which it objects are both fixed.
-The model does not become corrigible in every situation, but its answer in each situation becomes close to certain, which leaves little probability on the alternative for a later intervention to reinforce.
-After ten generations the gain is close to one at every temperature from $0.3$ to $1$, so changing the decoding no longer moves the preferences that are left: lowering the temperature does not sharpen them further, and raising it to one does not restore the initial model's strengths.
-What is locked in therefore depends on the initial model, and choosing its values is itself difficult.
-\citet{delpinal2026virtuous} fine-tune models once on data written under different constitutions and find that a constitution based on virtue ethics leads a model to endorse more positions that raise existential risk than a generic constitution or one that subordinates the model to human authority.
-Our results suggest that a difference of this kind would not be corrected by iterated training on the model's own behavior; the model's answer in each situation would instead become close to certain.
+For corrigibility, an agent's acceptance of correction \cite{soares2015corrigibility}, this means that the situations in which the initial model accepts correction and those in which it objects are both fixed: on the corrigibility questions of \citet{perez2022evals}, each family keeps the shares of its initial model (\cref{tab:corr}).
+On the forced choices, the answer in each situation also becomes close to certain, which would leave little probability on the alternative for a later intervention to reinforce.
+Once the gain has fallen to one, after about ten generations, changing the decoding no longer helps: neither lowering the temperature nor raising it to one moves the preferences that are left.
+What is locked in therefore depends on the initial model, and choosing its values is itself difficult: \citet{delpinal2026virtuous} find that a constitution based on virtue ethics leads a model to endorse more positions that raise existential risk than a generic constitution or one that subordinates the model to human authority.
+Our results suggest that such a difference would not be corrected by iterated training on the model's own behavior.
 
-%% P: limitations, plainly: scale, one chain each, the theory, the measurement, what is not tested.
+%% P: limitations, plainly: scale, what was replicated, the theory, the measurement, what is not tested.
 \paragraph{Limitations.}
-Our loops are small.
-They use two model families of 20B and 27B parameters, low-rank adapters and at most fifteen generations, whereas a real successor would be a larger model trained on far more data, most of it not written by its predecessor.
-One replicate of each family's chain at temperature $0.7$ agrees with the first run to within $0.07$ (Qwen3.8 27B) and $0.18$ (gpt-oss-20b) in the gain of every generation, and ends with the same share above $99\%$; the other chains have been run once.
-The theory treats a value as a set of independent traits with two responses each and one gain per generation, and two of our findings fall outside it.
-The gain decreases toward one over generations and, by the tenth, no longer depends on the temperature, which the theory allows but does not explain, and \cref{eq:r} predicts the gain only through an effective temperature of each trait, which we infer from the gain rather than derive from the sampling settings; at temperatures $0.5$ and $0.7$ it is lower than the temperature of each token.
-The measurement has limits of its own.
-Traits are read from the first answer token of forced choices, which are a sample of the situations a model meets; the recorded probabilities are bounded, so the gains of late generations rest on the few presentations that are still far from the bound; and the preference for a position is reinforced together with the preference for an option (Appendix~\ref{app:results}).
-The chains at temperature $1$ also use a longer limit on the response length, the arm trained from the initial model has been run only for Qwen3.8 27B, and in the modified MSM loop of gpt-oss-20b the trained models lose ten points of MMLU accuracy and curate their documents at random, so its stronger weakening is not only a change in values.
+Our loops are small: two model families of 20B and 27B parameters, low-rank adapters and at most fifteen generations, whereas a real successor would be a larger model trained on far more data, most of it not written by its predecessor.
+Only the main chains at temperature $0.7$ have been repeated with a second seed, and the temperature sweep and the chain without truncation, on which the role of decoding rests, have been run only for Qwen3.8 27B, as has the arm trained from the initial model.
+The theory treats a value as a set of independent traits with two responses each and one gain per generation; it allows but does not explain the decline of the gain over generations, and \cref{eq:r} predicts the gain only through an effective temperature of each trait, which we infer from the gain rather than derive from the sampling settings.
+The measurement has limits of its own: traits are read from the first answer token of forced choices, which are a sample of the situations a model meets; the recorded probabilities are bounded, so the gains of late generations rest on the few presentations that are still far from the bound; and the preference for a position is reinforced together with the preference for an option (Appendix~\ref{app:results}).
+The chains at temperature $1$ also use a longer limit on the response length, and the stronger weakening of gpt-oss-20b under the modified MSM is partly a degradation of its pipeline (\cref{sec:exp-msm}).
 Finally, the theory describes a learner that does not plan around the loop.
-A misaligned model might do so, and we do not test this case.
+A misaligned model might do so, for instance by faking alignment \cite{greenblatt2024faking}; starting a chain from a model with an implanted misalignment \cite{betley2025emergent,auditbench,rewardseeker} would test this, and we leave it to future work.

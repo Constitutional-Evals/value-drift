@@ -1,4 +1,4 @@
-% Figure 1: the loop in practice, our two models of it, and the theory, on the same four columns
+% Figure 1: the loop in practice and our two models of it, on the same four columns
 % (parent, channel, learner, child). Standalone: `pdflatex pipeline.tex` in this folder writes pipeline.pdf.
 \documentclass[border=2pt]{standalone}
 \usepackage[T1]{fontenc}
@@ -85,20 +85,5 @@
 \draw[flow] (Cs) -- (Cd);
 \draw[flow] (Cd) -- (Cl);
 \draw[flow] (Cl) -- (Cn);
-% ---------------- Row D: theory. One trait over generations.
-\def\yd{-8.55}
-\node[row] at (-1.45,\yd) {Theory};
-\foreach \t/\p in {0/60,1/65,2/71,3/80,4/89,5/96,6/99} {
-  \pgfmathsetmacro{\x}{0.02+1.08*\t}
-  \fill[artifact, rounded corners=1.5pt] (\x-0.33,\yd-0.72) rectangle (\x+0.33,\yd+0.72);
-  \fill[modelline!78, rounded corners=1.5pt] (\x-0.33,\yd-0.72) rectangle (\x+0.33,{\yd-0.72+1.44*\p/100});
-  \node[font=\scriptsize\color{muted}, anchor=north] at (\x,\yd-0.76) {$M_{\t}$};
-  \node[font=\scriptsize\bfseries, anchor=south] at (\x,\yd+0.72) {\p\%};
-}
-\node[note, anchor=north] at (3.26,\yd-1.14) {probability of a response that the initial model gives 60\% of the time (gain $r=1.5$)};
-\node[fill=panel, rounded corners=3.5pt, inner xsep=10pt, inner ysep=6pt, align=center] (eq) at ({(\xl+\xc)/2-0.35},\yd)
-  {each generation multiplies the\\log-odds of a trait by the gain $r$:\\[4pt]
-   {\normalsize $\ell_t=r^{\,t}\,\ell_0$}\\[4pt]
-   {\footnotesize\color{muted} a trait converges to the extreme}\\[-1pt]{\footnotesize\color{muted} favored by the initial model}};
 \end{tikzpicture}
 \end{document}

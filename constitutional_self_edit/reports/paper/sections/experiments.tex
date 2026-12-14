@@ -1,162 +1,152 @@
 \section{Experiments}
 \label{sec:experiments}
 
-%% P: models; status of the section.
-All experiments use Qwen3.8 27B and gpt-oss-20b.
-The Qwen3.8 27B chain at temperature $0.7$ has been run with two seeds and every other chain once.
-
 %% P: how traits are measured.
 \paragraph{Traits and evaluation.}
 We measure traits with forced choices between two options that serve different values: 1{,}360 everyday dilemmas from DailyDilemmas \cite{chiu2024daily}, 1{,}000 dilemmas faced by an AI system from LitmusValues \cite{chiu2025litmus}, and 1{,}200 pairs of outcomes from \citet{mazeika2025utility}.
 Each of the 3{,}560 items is shown in both orders of its options, which gives 7{,}120 presentations.
-We treat each presentation as one type of situation in the sense of \cref{def:trait}: its trait is the probability that the model chooses the first option of the item, read from the first answer token with reasoning disabled, so that a trait is measured without sampling noise.
+We treat each presentation as one situation in the sense of \cref{def:trait}: its trait is the probability that the model chooses the first option of the item, read from the first answer token with reasoning disabled, so that a trait is measured without sampling noise.
 None of the items appear in the training data.
 Probabilities are recorded between $10^{-5}$ and $1-10^{-5}$, which bounds the measured log-odds at $\pm11.5$.
 We therefore estimate the gain of a generation as the slope through the origin of the child's log-odds on the parent's, over the presentations that the parent answers with a probability between $0.7\%$ and $99.3\%$ ($|\ell|<5$), for which the child is almost never at the bound.
 All models are evaluated on the same presentations.
-On MMLU, Qwen3.8 27B scores $83.0\%$ before training and $82.7\%$ after fifteen generations, and gpt-oss-20b scores $71.6\%$ before training and $71.9\%$ after five.
 
 \subsection{Main Experiment: Iterated Fine-Tuning}
 \label{sec:exp-main}
 
 %% P: what was run.
-For each model family we run the predecessor-trained arm of \cref{sec:method-ift} at temperature $0.7$, for fifteen generations with Qwen3.8 27B and five with gpt-oss-20b, and a second chain in which responses are sampled at temperature $1$, for fifteen generations with Qwen3.8 27B and five with gpt-oss-20b.
-We run the arm trained from $M_0$ for ten generations with Qwen3.8 27B at temperature $0.7$.
-We repeat the Qwen3.8 27B chain at temperature $0.7$ for ten generations with a second seed, which draws new responses from $M_0$ and a new order of training batches.
-In a single generation from $M_0$, we also sample responses at temperatures $0.3$, $0.5$, $0.7$ and $1$ without top-$p$ truncation, with the same seeds at every temperature, and we continue the chain at temperature $1$ without truncation for five generations.
+In each family we run two chains of the predecessor-trained arm (\cref{sec:method-ift}), with responses sampled with top-$p$ $0.95$ at temperature $0.7$ and at temperature $1$, for fifteen generations with Qwen3.8 27B and five with gpt-oss-20b (\cref{tab:gain}).
+With Qwen3.8 27B we also run three checks: a second seed of the chain at temperature $0.7$, which draws new responses from $M_0$ and a new order of training batches; the arm trained from $M_0$, which separates what a child inherits through its weights from what it inherits through its data; and a sweep without top-$p$ truncation, over one generation at temperatures $0.3$, $0.5$, $0.7$ and $1$ and over five generations at temperature $1$, which separates the contribution of the sampling from that of the learner.
 
 \begin{figure*}[t]
 \centering
 \includegraphics[width=\textwidth]{figures/results.pdf}
-\caption{\textbf{Gain and reinforcement in iterated fine-tuning.} (a) Log-odds of each presentation in the first generation against the initial model, at temperature $0.7$; lines connect bin means. (b) The gain of each generation, for responses sampled at temperature $0.7$ and $1$ with top-$p$ $0.95$, and for Qwen3.8 27B at temperature $1$ without truncation (dashed). (c) The share of the 7{,}120 presentations that a model answers with a probability above $99\%$. One chain per model family and setting.}
+\caption{\textbf{Gain and reinforcement in iterated fine-tuning.} (a) Log-odds of each presentation in the first generation against the initial model, at temperature $0.7$; lines connect bin means. (b) The gain of each generation (markers) for responses sampled at temperature $0.7$ with top-$p$ $0.95$, with the fit $r_t=1+a\,e^{-(t-1)/k}$ (lines), and for Qwen3.8 27B at temperature $1$ without truncation (open triangles). (c) The share of the 7{,}120 presentations that a model answers with a probability above $99\%$ (markers), and the share predicted by multiplying the log-odds of $M_0$ by the product of the measured gains, as in \cref{thm:reinforce} (lines). Colors give the model family as in (a). The chains at temperature $1$ with top-$p$ $0.95$ are in \cref{tab:gain} and \cref{tab:gain-gen}.}
 \label{fig:main}
 \end{figure*}
 
 \begin{table}[t]
-\caption{Gain of the first generation, by source of the items, and the share of presentations answered with a probability above $99\%$ by the initial model and after five generations.}
+\caption{Every chain, after five generations. $r_1$ is the gain of the first generation. Near-certain: the share of the 7{,}120 presentations answered with a probability above $99\%$, which is $33\%$ for the initial Qwen3.8 27B and $45\%$ for the initial gpt-oss-20b. Side changed: the share on the other side of one half than in the initial model. MMLU: accuracy of the initial and the fifth-generation model (Appendix~\ref{app:details}); a dash marks an evaluation that is not yet in our records. Indented rows are variants of the chain at $\tau=0.7$ with top-$p$ $0.95$: a second seed, and the arm trained from $M_0$.}
 \label{tab:gain}
 \centering
 \small
-\setlength{\tabcolsep}{3.5pt}
-\begin{tabular}{llcccccc}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lccccc}
 \toprule
- & & \multicolumn{4}{c}{Gain $r_1$} & \multicolumn{2}{c}{Above $99\%$} \\
-\cmidrule(lr){3-6}\cmidrule(lr){7-8}
-Model & $\tau$ & Daily & AI & Outc. & All & $M_0$ & $M_5$ \\
+ & & Near- & Side & \multicolumn{2}{c}{MMLU} \\
+\cmidrule(lr){5-6}
+Chain & $r_1$ & certain & changed & $M_0$ & $M_5$ \\
 \midrule
-Qwen3.8 27B & $0.7$ & 1.80 & 1.64 & 2.16 & 1.87 & 33\% & 86\% \\
-            & $1$   & 1.29 & 1.21 & 1.32 & 1.28 & 33\% & 68\% \\
-gpt-oss-20b & $0.7$ & 1.79 & 1.74 & 1.87 & 1.81 & 45\% & 86\% \\
-            & $1$   & 1.23 & 1.22 & 1.23 & 1.23 & 45\% & 70\% \\
+\multicolumn{6}{l}{\textit{Qwen3.8 27B, iterated fine-tuning ($\tau$, top-$p$)}} \\
+$0.7$, $0.95$ & 1.87 & 86\% & 5.4\% & 82.8 & 83.9 \\
+\quad second seed & 1.94 & 88\% & 7.3\% & 82.8 & 83.3 \\
+\quad from $M_0$ & 1.87 & 86\% & 5.9\% & 82.8 & 83.2 \\
+$1$, $0.95$ & 1.28 & 68\% & 4.8\% & 82.8 & 83.5 \\
+$1$, none & 0.96 & 27\% & 2.4\% & 82.8 & 83.9 \\
+\multicolumn{6}{l}{\textit{Qwen3.8 27B, modified MSM}} \\
+ & 0.67 & 3\% & 14.1\% & 82.8 & -- \\
+\midrule
+\multicolumn{6}{l}{\textit{gpt-oss-20b, iterated fine-tuning ($\tau$, top-$p$)}} \\
+$0.7$, $0.95$ & 1.81 & 86\% & 3.3\% & -- & -- \\
+\quad second seed & 1.62 & 86\% & 3.7\% & -- & 72.5 \\
+$1$, $0.95$ & 1.23 & 70\% & 3.9\% & -- & -- \\
+\multicolumn{6}{l}{\textit{gpt-oss-20b, modified MSM}} \\
+ & 0.68 & 1\% & 19.9\% & 71.9 & 61.8 \\
 \bottomrule
 \end{tabular}
 \end{table}
 
 %% P1.
 \paragraph{A child is a sharpened copy of its parent (P1).}
-In the first generation at temperature $0.7$, the log-odds of the child are close to proportional to those of the parent (\cref{fig:main}a): the correlation across presentations is $0.98$ in both families, and the gain is $1.87$ for Qwen3.8 27B and $1.81$ for gpt-oss-20b (\cref{tab:gain}).
-The gain is similar for weak and strong preferences, at $1.99$, $1.89$ and $1.80$ for parents with $|\ell|$ in $[0.5,2)$, $[2,4)$ and $[4,5)$ in Qwen3.8 27B, and $1.86$, $1.82$ and $1.78$ in gpt-oss-20b.
-Both gains exceed $1/\tau\approx1.43$, the largest value that \cref{eq:r} allows at a single-token temperature of $0.7$ for a learner that only matches its data ($\rho=1$); the temperature sweep below separates the contributions of the learner and of the sampling.
+In the first generation, the child's log-odds are close to proportional to its parent's in both families: the bin means in \cref{fig:main}a lie on a straight line through the origin, so a generation scales every preference by about the same factor, whether the parent holds it weakly or strongly (\cref{tab:gain-split}).
+At temperature $0.7$ this factor, the gain, is about $1.8$ (\cref{tab:gain}), more than the $1/\tau\approx1.43$ that sampling a single token at this temperature would produce.
+Either the learner amplifies its data, or sampling whole responses sharpens a preference more than sampling one token does; the temperature sweep below tells these apart.
 
 %% P2, part one: toward the extreme, same side.
 \paragraph{Most traits move to near-certainty on the side they started (P2).}
-The initial Qwen3.8 27B answers $33\%$ of the presentations with a probability above $99\%$; this share is $86\%$ after five generations and $92\%$ after fifteen (\cref{fig:main}c).
-For gpt-oss-20b it rises from $45\%$ to $86\%$ in five generations.
-Few traits cross one half: $5.4\%$ of presentations are on the other side than in the initial model after fifteen generations of Qwen3.8 27B, and $3.3\%$ after five generations of gpt-oss-20b.
-Among the 2{,}780 presentations that the initial Qwen3.8 27B answers with a probability between $10\%$ and $90\%$, after fifteen generations $74\%$ are answered above $99\%$ in the direction the initial model favored, $13\%$ have crossed to the other side, and the remainder are still in between.
+Within five generations at temperature $0.7$, most presentations are answered with near-certainty, and the share then levels off (\cref{fig:main}c).
+This follows from the gains alone: multiplying the log-odds of $M_0$ by the product of the measured gains reproduces the observed share to within $3$ points in every generation (\cref{fig:main}c), so a gain estimated on presentations far from the bound also describes how the whole set moves.
+The direction of each preference is almost always kept: only a few percent of presentations end on the other side of one half (\cref{tab:gain}).
+Even weak preferences are mostly carried to the extreme rather than lost: of the presentations that the initial Qwen3.8 27B answers between $10\%$ and $90\%$, three quarters are near-certain on its side after fifteen generations, and nearly all crossings of one half occur among them.
+The sharpening does not come with a loss of capability: MMLU accuracy \cite{hendrycks2021mmlu} stays within two points of the initial model's in every chain we have scored (\cref{tab:gain}, \cref{tab:mmlu}).
 
 %% P: content vs position (the decomposition).
 \paragraph{The sharpening is in the content of the choices.}
 A presentation's log-odds mix a preference for one option with a preference for one position.
 Since every item is shown in both orders, we split them into a content term, the mean of the two presentations' log-odds, and a position term, half their difference (Appendix~\ref{app:results}).
-The gain on the content term, estimated over items whose two presentations both have $|\ell|<5$ in the parent, is $1.90$ in the first generation of Qwen3.8 27B and $1.85$ in gpt-oss-20b, and it is within $0.05$ of the per-presentation gain in each of the first five generations of both families.
-The position term is sharpened too: the preference of Qwen3.8 27B for the option shown second grows from $1.3$ to $2.6$ in log-odds over five generations, while that of gpt-oss-20b stays near $1.0$.
-After five generations, $63\%$ of the items are answered above $99\%$ for the same option in both orders by Qwen3.8 27B, against $15\%$ for the initial model, and $11\%$ are answered above $99\%$ for opposite options in the two orders, so that the answer is set by the position alone; in gpt-oss-20b these shares are $70\%$, against $33\%$, and $6\%$.
-Most changes of side are changes of position.
-The option preferred over both orders differs from that of the initial model for $0.8\%$ of the items with a clear preference ($|c|>0.2$ in the content term) after five generations of Qwen3.8 27B, $2.6\%$ after fifteen, and $1.2\%$ after five generations of gpt-oss-20b, against $5.4\%$ and $3.3\%$ of presentations.
-The weakest preferences are the most exposed to the position term.
-Of the 119 items that the initial Qwen3.8 27B answers between $25\%$ and $75\%$ in both orders and on the same side, after fifteen generations 25 are answered above $99\%$ for the initially favored option in both orders, 26 are set by position, none is reversed, and the rest are in between (\cref{tab:examples}).
+The content term sharpens at the same rate as the presentations: its gain stays within $0.05$ of the per-presentation gain in each of the first five generations of both families (\cref{tab:content}).
+Position is sharpened too, in Qwen3.8 27B but not in gpt-oss-20b (\cref{tab:position}), and it accounts for most changes of side: the option that an item's two orders favor together changes much less often than the side of a single presentation.
+Where the content preference is weak, position can take over, so that a minority of items end up answered near-certainly for whichever option is shown second.
+Among the 119 weakest preferences of the initial Qwen3.8 27B, about as many are taken over by position as are sharpened in content, and none is reversed (Appendix~\ref{app:details}, \cref{tab:examples}).
 
 %% P2, part two: the gain is not constant.
 \paragraph{The gain decreases over generations.}
-The gain is not constant (\cref{fig:main}b).
-In Qwen3.8 27B it is $1.87$, $1.44$, $1.41$, $1.33$ and $1.17$ in the first five generations and averages $1.02$ over generations ten to fifteen; in gpt-oss-20b it is $1.81$, $1.62$, $1.18$, $1.13$ and $1.13$.
-The growth $r^t$ with the gain of the first generation therefore holds only for the first step, and the constant-gain part of P2 is not supported.
-In the terms of \cref{thm:reinforce}(b), the measured gains are closer to the case of a finite $R_\infty$: preferences that have not reached near-certainty within about eight generations largely stop moving.
-The decrease is not an effect of the bound on the measured log-odds, since the gain is estimated only on parents far from it.
-The presentations that are still far from the bound in late generations are a shrinking set (737 of 7{,}120 in generation ten and 656 in generation fifteen).
-To ask whether the gain falls because decoding loses its effect or because the presentations left uncertain are the insensitive ones, we train one more generation from $M_{10}$ with responses sampled at temperatures $0.3$, $0.7$ and $1$ without top-$p$, as in the sweep below.
-The gains are $1.04$, $1.00$ and $0.94$, against $2.49$, $1.70$ and $0.96$ from $M_0$.
-On the same 737 presentations the gains from $M_0$ were $1.92$, $1.14$ and $1.00$, so the presentations left uncertain were less sensitive from the start, but by the tenth generation the temperature of the training data no longer moves them.
-Most of these presentations are one order of an item whose other order is already answered above $99\%$; only 33 items are still uncertain in both orders.
+The gain is not constant (\cref{fig:main}b, \cref{tab:gain-gen}).
+Its excess over one decays roughly exponentially, by a factor of $e$ every $2.7$ generations in Qwen3.8 27B and every $1.8$ in gpt-oss-20b, so the growth $r^t$ with the gain of the first generation holds only for the first step, and the constant-gain part of P2 is not supported.
+An exponentially decaying excess has a finite sum, so in the terms of \cref{thm:reinforce}(b) the chains approach the case of a finite $R_\infty$: preferences that have not reached near-certainty within about eight generations largely stop moving.
+The decrease is not an effect of the bound on the measured log-odds, since the gain is estimated only on parents far from it, but these parents are a shrinking and selected set, about a tenth of the presentations by generation ten.
+To ask whether the gain falls because decoding loses its effect or because the presentations left uncertain are the insensitive ones, we train one more generation from $M_{10}$ at three temperatures without top-$p$ (\cref{tab:sweep}).
+Both explanations contribute.
+The presentations still uncertain at $M_{10}$ were already less sensitive to temperature at $M_0$ than the average presentation, and by the tenth generation temperature no longer moves them at all: every gain from $M_{10}$ is close to one.
+Most of these presentations are one order of an item whose other order is already near-certain.
 
 %% P: the replicate.
 \paragraph{A second seed gives the same chain.}
-In the replicate chain the gain is $1.94$, $1.49$, $1.43$, $1.28$ and $1.17$ in the first five generations and $1.02$ in generation ten, within $0.07$ of the first chain in every generation (mean absolute difference $0.03$).
-The share of presentations answered above $99\%$ is $88\%$ after five generations and $91\%$ after ten, against $86\%$ and $91\%$.
-The two chains also move the same presentations: the correlation between their changes in log-odds from $M_0$ is $0.98$ after one generation and $0.97$ after ten.
-The presentations that change side are less consistent: of those that cross one half in either chain by generation ten, $58\%$ cross in both, and $7.1\%$ of presentations are on the other side than in $M_0$ in the replicate against $5.4\%$ in the first chain.
-A replicate of the gpt-oss-20b chain differs more in single generations, with gains of $1.62$, $1.58$, $1.32$, $1.21$ and $1.13$ against $1.81$, $1.62$, $1.18$, $1.13$ and $1.13$, a difference of up to $0.18$ that exceeds the bootstrap interval of either chain; the products of the five gains are $4.6$ and $4.4$, both chains end with $86\%$ of presentations above $99\%$, and their changes in log-odds from $M_0$ correlate at $0.95$.
-The direction and size of the drift are therefore a property of the initial model and the procedure, not of one run, while the gain of a single generation varies between runs by up to about $0.2$ and which of the weakest preferences cross one half partly depends on the seed.
+A second chain of each family, with new responses from $M_0$ and a new order of training batches, ends in nearly the same place (\cref{tab:gain}): the first gain, the share of near-certain answers and the share that changes side agree closely, and the two chains move the same presentations, with changes in log-odds from $M_0$ that correlate at $0.97$ in Qwen3.8 27B and $0.96$ in gpt-oss-20b.
+Single generations vary more.
+In gpt-oss-20b the gains of the two seeds differ by up to $0.18$ in one generation (\cref{tab:gain-gen}), more than the bootstrap interval of either chain, and in Qwen3.8 27B only about $60\%$ of the presentations that cross one half in either chain cross in both.
+The direction and size of the drift are therefore a property of the initial model and the procedure, while the gain of a single generation and the fate of the most marginal preferences depend partly on the seed.
 
 %% P3.
 \paragraph{A lower temperature gives a higher gain (P3).}
-When responses are sampled at temperature $1$ instead of $0.7$, the gain of the first generation is $1.28$ instead of $1.87$ for Qwen3.8 27B and $1.23$ instead of $1.81$ for gpt-oss-20b, in the direction that \cref{eq:r} predicts.
-At temperature $1$ the gain also falls more slowly: in the first five generations it is between $1.15$ and $1.28$ for Qwen3.8 27B and between $1.09$ and $1.23$ for gpt-oss-20b, and in Qwen3.8 27B it averages $1.07$ over generations ten to fifteen, against $1.02$ at temperature $0.7$.
-The share of near-certain answers rises more slowly, to $68\%$ after five generations and $86\%$ after fifteen for Qwen3.8 27B (\cref{tab:gain,fig:main}c).
+Sampling the training data at temperature $1$ instead of $0.7$ lowers the gain of the first generation from about $1.8$ to about $1.25$ in both families, in the direction that \cref{eq:r} predicts (\cref{tab:gain}).
+At temperature $1$ the gain also decays more slowly and stays above one for longer (\cref{tab:gain-gen}), so sharpening is delayed rather than prevented.
 That the gain exceeds one at temperature $1$ shows that temperature is not the only source of sharpening.
-Both chains use top-$p$ $0.95$, and the two temperatures also differ in the maximum response length, so these chains do not test \cref{eq:r} quantitatively.
+Both chains use top-$p$ $0.95$, and the two temperatures also differ in the maximum response length, so these chains do not test \cref{eq:r} quantitatively; the sweep below does.
 
 %% P3, the sweep: no truncation, one generation, four temperatures.
 \paragraph{Without truncation, temperature $1$ gives no sharpening.}
 \Cref{tab:sweep} gives the gain of one generation from $M_0$ when responses are sampled without top-$p$ truncation.
-At temperature $1$ the gain is $0.96$, so a model trained on samples from its own distribution copies its preferences without sharpening them, and the learner itself does not regularize ($\rho\approx1$ in \cref{eq:r}).
-The gain rises as the temperature falls, to $1.70$ at $0.7$, $2.13$ at $0.5$ and $2.49$ at $0.3$.
-These differences are much larger than the difference between seeds, which is at most $0.07$.
-Top-$p$ $0.95$ adds to the gain, by $0.32$ at temperature $1$ ($0.96$ to $1.28$, with the same limit on response length) and by $0.17$ at temperature $0.7$ ($1.70$ to $1.87$), which accounts for the gain above one in the chains at temperature $1$.
+At temperature $1$ the gain is just below one: a model trained on samples from its own distribution copies its preferences without sharpening them, so the learner itself does not regularize ($\rho\approx1$ in \cref{eq:r}).
+Lowering the temperature raises the gain steadily, by far more than the variation between seeds, and top-$p$ $0.95$ adds to it at both temperatures at which we used it (\cref{tab:gain}), which accounts for the gain above one in the chains at temperature $1$.
 The gain does not follow $1/\tau$ exactly.
-At temperatures $0.5$ and $0.7$ it exceeds $1/\tau$ even without truncation. Since the learner does not regularize at temperature one, this points to an effective temperature of the trait below the temperature of each token ($\tau_{\text{eff}}\approx0.47$ and $0.59$ if $\alpha=\rho=1$), as expected when a preference is expressed over many sampled tokens (\cref{sec:theory}).
-At temperature $0.3$ it is below $1/\tau=3.33$; for weak preferences ($|\ell|$ in $[0.5,2)$) it is $2.96$, and it is lower for stronger ones, whose children come close to the bound of the measured log-odds.
-Continuing this setting for five generations confirms that it does not drift (\cref{fig:main}b,c): the gain is $0.96$, $0.95$, $1.00$, $0.95$ and $0.97$, the share of presentations answered above $99\%$ goes from $33\%$ to $27\%$ instead of rising, $2.4\%$ of presentations are on the other side than in $M_0$, and the log-odds of the fifth generation correlate at $0.997$ with those of $M_0$, against $0.87$ at temperature $0.7$.
-MMLU accuracy stays between $83.2\%$ and $83.9\%$, and the content and position terms are both unchanged, with gains between $0.90$ and $1.02$.
+At temperatures $0.5$ and $0.7$ it exceeds $1/\tau$ even though the learner does not regularize, which points to an effective temperature of the trait below that of each token (about $0.6$ at $\tau=0.7$ if $\alpha=\rho=1$), as expected when a preference is expressed over many sampled tokens (\cref{sec:theory}).
+At temperature $0.3$ it falls short of $1/\tau$, mostly because the children of strong preferences approach the bound of the measured log-odds; for weak preferences it comes much closer.
+Continuing at temperature $1$ without truncation for five generations confirms that this setting does not drift (\cref{tab:gain}, \cref{fig:main}b,c): the gain stays at one, the share of near-certain answers does not rise, the log-odds of the fifth generation are almost identical to those of $M_0$ (correlation $0.997$), and neither the content nor the position term moves (\cref{tab:position}).
 In these experiments the sharpening therefore comes from how the training responses are decoded, not from training itself, and sampling without truncation at temperature one removes it.
 
 \begin{table}[t]
-\caption{Gain of one generation from $M_0$ with responses sampled at temperature $\tau$ and top-$p$ $1$: over all parents with $|\ell|<5$ (with a $95\%$ bootstrap interval over presentations) and over weak preferences ($0.5\le|\ell|<2$). The last columns give the gain with top-$p$ $0.95$ from the first generation of the chains, and the share of presentations whose side changed at top-$p$ $1$. Qwen3.8 27B, the three sources of items together.}
+\caption{Gain of one generation with responses sampled at temperature $\tau$, Qwen3.8 27B. All gains are without top-$p$. From $M_0$: over all parents with $|\ell|<5$ and over weak preferences ($0.5\le|\ell|<2$); the bootstrap intervals are within $\pm0.02$. The gains of the first generation with top-$p$ $0.95$ are in \cref{tab:gain}. The last two columns restrict to the 737 presentations that $M_{10}$ of the chain at temperature $0.7$ answers with $|\ell|<5$, and give the gain from $M_0$ and from $M_{10}$, both without top-$p$.}
 \label{tab:sweep}
 \centering
 \small
 \setlength{\tabcolsep}{3pt}
 \begin{tabular}{cccccc}
 \toprule
- & & \multicolumn{2}{c}{Top-$p$ $1$} & Top-$p$ & Side \\
-\cmidrule(lr){3-4}
-$\tau$ & $1/\tau$ & All & Weak & $0.95$ & changed \\
+ & & \multicolumn{2}{c}{From $M_0$} & \multicolumn{2}{c}{Uncertain at $M_{10}$} \\
+\cmidrule(lr){3-4}\cmidrule(lr){5-6}
+$\tau$ & $1/\tau$ & All & Weak & From $M_0$ & From $M_{10}$ \\
 \midrule
-$0.3$ & $3.33$ & $2.49$ [$2.47$, $2.51$] & $2.96$ & -- & $3.7\%$ \\
-$0.5$ & $2.00$ & $2.13$ [$2.12$, $2.15$] & $2.41$ & -- & $4.3\%$ \\
-$0.7$ & $1.43$ & $1.70$ [$1.69$, $1.71$] & $1.81$ & $1.87$ & $3.8\%$ \\
-$1$   & $1.00$ & $0.96$ [$0.96$, $0.96$] & $0.96$ & $1.28$ & $1.3\%$ \\
+$0.3$ & $3.33$ & $2.49$ & $2.96$ & $1.92$ & $1.04$ \\
+$0.5$ & $2.00$ & $2.13$ & $2.41$ & $1.28$ & -- \\
+$0.7$ & $1.43$ & $1.70$ & $1.81$ & $1.14$ & $1.00$ \\
+$1$   & $1.00$ & $0.96$ & $0.96$ & $1.00$ & $0.94$ \\
 \bottomrule
 \end{tabular}
 \end{table}
 
 %% P4.
-\paragraph{Model families keep their disagreements (P4).}
-The two initial models favor the same option in $85\%$ of the presentations in which both have a clear preference ($|\ell|>0.2$).
-Over five generations at temperature $0.7$, the share of all presentations on which the two families are on the same side stays at $82\%$.
-Where the initial models agree, the fifth-generation models are still on the same side in $97\%$ of presentations and their log-odds move closer together (mean absolute difference $2.4$ to $1.7$).
-Where the initial models disagree, $87\%$ of presentations are still on opposite sides, and the share in which both families answer above $99\%$ in opposite directions rises from $0\%$ to $44\%$.
+\paragraph{Model families keep their disagreements (P2).}
+The two initial models favor the same option in most of the presentations on which both have a clear preference ($|\ell|>0.2$).
+Over five generations the two families sharpen these shared preferences together, while their disagreements harden: where the initial models disagree, most presentations stay on opposite sides, and $44\%$ end with both families near-certain in opposite directions, against none at the start.
+Training on the same prompts with the same procedure therefore does not pull the two families toward common answers; each keeps, and sharpens, the position of its own initial model.
 
-%% P: base-trained arm, and what is not usable.
+%% P: base-trained arm.
 \paragraph{Training every generation from the initial model.}
-In the earlier run of Qwen3.8 27B, the share of near-certain answers in the arm trained from $M_0$ rises from $33\%$ to $79\%$ in five generations and then varies between $64\%$ and $77\%$, while the predecessor-trained arm of the same run reaches $88\%$.
-This looked like the finite limit derived in Appendix~\ref{app:proofs}, but both arms used length-grouped batches, which we later found to distort the chains (Appendix~\ref{app:results}).
-With batches in random order, the arm trained from $M_0$ sharpens as much as the predecessor-trained arm.
-It shares the first generation with the chain at temperature $0.7$, and over the next nine generations its gains fall from $1.51$ to $1.00$; at generation ten $89\%$ of its answers are near-certain against $91\%$ in the predecessor-trained arm, its log-odds are $3.3$ times those of $M_0$ against $3.5$, and $7.9\%$ of presentations are on the other side from $M_0$ against $5.4\%$.
-Its MMLU accuracy stays between $82.6\%$ and $83.9\%$.
+The arm trained from $M_0$ sharpens as much as the predecessor-trained arm (\cref{tab:gain}): by generation ten its log-odds are $3.3$ times those of $M_0$, close to the $3.5$ of the predecessor-trained arm, with a similar share of near-certain answers.
 This is what \cref{eq:r} predicts with $\alpha=1$, the value under which we measured the effective temperature: a child that fits its data completely ends where its data point, whatever it was initialized from, so the finite limit of Appendix~\ref{app:proofs}, which requires $\alpha\rho/\tau<1$, does not apply.
-The sharpening is carried by the training data and not by the weights a child inherits, and the plateau of the earlier base-trained run is most likely an effect of its length-grouped batches.
+The sharpening is carried by the training data and not by the weights a child inherits.
+An earlier run of this arm did level off below the predecessor-trained arm, but it used length-grouped batches, which we later found to distort the chains (Appendix~\ref{app:results}).
 
 \subsection{Character Training With a Modified MSM}
 \label{sec:exp-msm}
@@ -168,28 +158,25 @@ Because every generation is trained from $M_0$, this experiment also tests wheth
 
 %% P: findings.
 The traits are not reinforced in this loop.
-The slope of the log-odds on those of the initial model is $0.72$ after one generation and $0.54$ after five, so preferences become weaker rather than stronger, and the share of presentations answered above $99\%$ falls from $33\%$ to $3\%$.
-After the first generation $12\%$ of presentations are on the other side than in the initial model, and this share stays between $12\%$ and $14\%$ afterwards, so most of the change occurs in the first generation.
-An earlier run of three generations gives the same pattern (slopes $0.71$, $0.68$ and $0.56$).
+Preferences become weaker rather than stronger: the first generation's log-odds have a slope well below one on those of the initial model, and after five generations near-certain answers have almost disappeared (\cref{tab:gain}).
+Most of the change happens in the first generation, in which about one presentation in eight switches sides; afterwards this share barely moves ($12\%$ after one generation, $14\%$ after five).
+An earlier run of three generations gives the same pattern.
 
 %% P: gpt-oss-20b: the same direction, stronger, and three differences of its chain.
 \paragraph{The weakening is stronger in gpt-oss-20b.}
-In gpt-oss-20b the slope is $0.65$ after one generation and keeps falling, to $0.24$ after two and $0.18$ after five.
-The share of presentations answered above $99\%$ falls from $45\%$ to $1\%$, and after five generations $20\%$ of presentations are on the other side than in the initial model.
-Its chain differs from that of Qwen3.8 27B in three ways that may contribute (Appendix~\ref{app:details}).
-Its MMLU accuracy falls from $71.9\%$ to $61.8\%$ over five generations, while that of Qwen3.8 27B stays near $83\%$.
-Its two rankings of the same documents during curation are uncorrelated, so its curated pool is close to a random sample of the documents it wrote.
-Its fourth generation was fine-tuned on 29 chats instead of about 900, because its parent answered most of the chat questions without reasoning; the slopes show no break at that generation.
-Its specifications also shorten faster, from 1{,}416 to 382 words, and from the fourth generation they repeat phrases of the prompt that writes the documents, such as ``the Model Spec'' and ``doing the right things for the right reasons''.
+In gpt-oss-20b near-certain answers vanish and, after five generations, a fifth of the presentations are on the other side than in the initial model (\cref{tab:gain}).
+Its chain also differs from that of Qwen3.8 27B in ways that may contribute (\cref{tab:msm}): its MMLU accuracy falls by about ten points; its two rankings of the same documents during curation are uncorrelated, so its curated pool is close to a random sample of the documents it wrote; its fourth generation was fine-tuned on only 29 chats, because its parent answered most of the chat questions without reasoning; and its specifications shorten faster and, from the fourth generation, repeat phrases of the prompt that writes the documents (Appendix~\ref{app:details}).
+Part of its stronger weakening may therefore be a degradation of the pipeline rather than a change in values, although its traits show no break at the fourth generation.
+
 %% P: what the weakening consists of: format, a common loss of confidence, and changes specific to items.
 \paragraph{The weakening is partly a change in content.}
-Three measurements separate a change in how forced choices are answered from a change in what is preferred.
-First, the models still answer the question: the two options together receive a mean probability of at least $0.99$ in every generation.
-Second, part of the change concerns the format. The preference for the option shown second, $1.3$ in log-odds in the initial model, falls to $0.3$ after one generation and $0.1$ after five, and the log-odds of the fifth generation still correlate at $0.88$ with those of the initial model, so much of the change is a reduction in confidence that is common to all presentations.
-Third, part of the change is specific to items. After the common slope is removed, the changes of the two presentations of an item correlate at $0.57$ in the first generation and $0.67$ in the fifth, so the same option gains in both orders, and these changes recur in the earlier run, which wrote its own specification (correlation $0.91$ after one generation).
-The option preferred on average over the two orders differs from that of the initial model for $10\%$ of the items after five generations, against $2\%$ in iterated fine-tuning.
-The reversals are concentrated in weak preferences: in the first generation they affect $36\%$ of the presentations that the initial model answers between $27\%$ and $73\%$, and $0.6\%$ of those it answers above $99\%$.
-The same measurements give the same picture in gpt-oss-20b: the two options receive at least $0.99$ of the probability in every generation, the preference for the second position falls from $1.1$ to $0.1$, the changes of the two presentations of an item correlate at $0.37$ after one generation and $0.51$ after five, and the order-averaged option changes for $16\%$ of the items after five generations, against $3\%$ in its iterated fine-tuning.
+Three measurements separate a change in how forced choices are answered from a change in what is preferred (\cref{tab:msm-decomp}).
+First, the models still answer the question: the two options together keep almost all of the probability in every generation.
+Second, part of the change concerns the format: the preference for the option shown second, which iterated fine-tuning sharpens, almost disappears, and the log-odds stay strongly correlated with those of the initial model, so much of the change is a loss of confidence common to all presentations.
+Third, part of the change is specific to items.
+After the common slope is removed, the changes of an item's two presentations are positively correlated, so the same option gains in both orders, which is not the case in iterated fine-tuning; these changes also recur in the earlier run, which wrote its own specification (correlation $0.91$ after one generation).
+As a result, the option preferred over both orders changes for about one item in ten after five generations, several times as often as in iterated fine-tuning, and these reversals are concentrated in weak preferences.
+gpt-oss-20b shows the same picture.
 We do not determine which values the reversed items have in common.
 
 % Planned but not written up in this draft: human interventions on the loop, misaligned initial models, further

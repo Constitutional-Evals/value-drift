@@ -217,7 +217,15 @@ gpt-oss-20b & 0  & 21.8\% & 17.2\% & 51.0\% & 82.4\% \\
 \end{table}
 
 \paragraph{Capability.}
-MMLU accuracy is measured on 570 questions with reasoning disabled and greedy decoding.
+MMLU accuracy is measured on 570 questions with reasoning disabled and greedy decoding, counting replies that are cut off or cannot be parsed as wrong; \cref{tab:mmlu} gives it for every chain of iterated fine-tuning. The MMLU accuracies of the modified MSM chain of Qwen3.8 27B in \cref{tab:msm} are over answered questions only, since the per-model results of that chain are not yet in our records; on that basis its fifth generation scores $83.7\%$.
+
+\begin{table}[h]
+\caption{MMLU accuracy (\%) in the chains of iterated fine-tuning. A dash marks a model whose evaluation is not yet in our records; an empty cell, a generation that was not run.}
+\label{tab:mmlu}
+\centering
+\small
+\input{figures/mmlu_table.tex}
+\end{table}
 
 \subsection{Compute}
 All runs use H200 GPUs, one per chain.

@@ -15,40 +15,25 @@ However, there is no simple account of how a model's values should be expected t
 \begin{figure*}[t]
   \centering
   \includegraphics[width=\textwidth]{figures/pipeline.pdf}
-  \caption{\textbf{Overview.} (Row 1) In RSI, a model influences its successor through the data it writes, grades and filters, and the specifications it drafts. (Row 2) Iterated fine-tuning, our main experiment: each model responds to a new set of real user prompts, and its successor is fine-tuned on the responses. (Row 3) Character training with a modified MSM: each model writes a specification, which is expanded into documents that the model curates, and the initial model is trained on them to produce the successor. (Row 4) The theoretical prediction for a response that the initial model gives $60\%$ of the time, with gain $r=1.5$.}
+  \caption{\textbf{Overview.} (Top) In RSI, a model influences its successor through the data it writes, grades and filters, and the specifications it drafts. (Middle) Iterated fine-tuning, our main experiment: each model responds to a new set of real user prompts, and its successor is fine-tuned on the responses. (Bottom) Character training with a modified MSM: each model writes a specification, which is expanded into documents that the model curates, and the initial model is trained on them to produce the successor.}
   \label{fig:pipeline}
 \end{figure*}
 
 %% P3: our theory, in words.
-We provide such an account by treating RSI as iterated learning \cite{kirby2001,griffiths2007}, in which a behavior is transmitted along a chain of learners, each trained on the outputs of the previous one (\cref{sec:theory}).
+We provide such an account by treating RSI as \textit{iterated learning} \cite{kirby2001,griffiths2007}, in which a behavior is transmitted along a chain of learners, each trained on the outputs of the previous one (\cref{sec:theory}).
 In this literature a weak preference can grow into a categorical rule along a chain, because learners regularize the input they receive \cite{hudsonkam2005,kirby2007innateness}.
 For language models there is a second and more mundane source of the same effect: training data are usually sampled at a temperature below one or with truncation, which makes likely responses more likely before the successor ever sees them.
 We describe both with one measurable quantity.
-We define a trait as the probability that a model responds in a particular way in a given type of situation, and the gain of a generation as the factor by which it multiplies the log-odds of the trait; the gain can be estimated from a single generation as a slope across traits, and it decomposes into a contribution of the sampling and one of the learner.
+We define a \textit{trait} as the probability that a model responds in a particular way in a given situation, and the \textit{gain} of a generation as the factor by which it multiplies the log-odds of the trait. The gain can be estimated from a single generation as a slope across traits, and it decomposes into a contribution of the sampling and one of the learner.
 If the gain is the same in every generation, the log-odds grow as $r^t$ over $t$ generations.
 More generally, a trait moves toward the extreme favored by the initial model in every generation whose gain exceeds one, and reaches it unless the gain falls to one quickly.
-As a consequence, a weak initial tendency in one type of situation, such as a slight preference for resisting correction in that situation, is amplified over generations rather than preserved, while the set of situations in which the model leans each way stays the same.
+As a consequence, a weak initial tendency is amplified over generations, while the set of situations in which the model leans each way stays the same.
 
 %% P4: the two experiments.
 We test this prediction in two settings (\cref{fig:pipeline}).
 Our main experiment is \emph{iterated fine-tuning}, in which each generation is fine-tuned on its predecessor's responses to a new set of real user prompts.
-This setting makes the most general assumption about RSI, namely that a successor is trained on outputs of its predecessor, and involves no constitution, system prompt, or explicit elicitation of values.
-We run it on two model families, Qwen3.8 27B and gpt-oss-20b, and measure traits as forced choices between options that serve different values.
+This setting makes the most general assumptions about RSI, namely that a successor is trained on the outputs of its predecessor, and involves no constitution, system prompt, or explicit elicitation of values.
 We then consider a more specific character-training pipeline, a modified version of model spec midtraining (MSM) \cite{li2026msm} in which each generation writes the specification on which its successor is trained.
-In iterated fine-tuning, the child's log-odds are close to proportional to its parent's, with a gain of about $1.8$ in the first generation in both families and about $1.25$ when responses are sampled at temperature one.
-Without top-$p$ truncation, the gain at temperature one stays between $0.95$ and $1.00$ over five generations, and it rises as the temperature falls, to $2.49$ at temperature $0.3$.
-The learner itself therefore does not regularize: the drift comes from how the training data are decoded, and a developer can remove it by sampling the training data from the model's own distribution.
-After five generations at temperature $0.7$, $86\%$ of the choices are made with a probability above $99\%$, compared with $33\%$ and $45\%$ for the initial models.
-The sharpening is in the content of the choices, with a gain on the option preferred over both orders that matches the gain on each presentation, and the preferred option changes for about $1\%$ of the items.
-The two families remain on opposite sides where their initial models disagreed, and the share of corrigibility questions on which each model accepts correction changes by at most $3.5$ points.
-The gain decreases over generations, however, and is close to one after about ten, at every temperature of the training data we tried, so that the geometric law describes the first generations better than the later ones.
-In the modified MSM, preferences become weaker rather than stronger in both families.
+We run these experiments on two model families, Qwen3.8 27B and gpt-oss-20b, and measure traits as forced choices between options that serve different values.
+We find that iterated fine-tuning results in sharper preferences, while MSM results in weaker ones.
 
-\subsection{Our Contributions}
-
-We make three contributions:
-\begin{itemize}[leftmargin=*,itemsep=2pt,topsep=2pt]
-    \item \textbf{A measurement model of value drift.} We summarize each generation of an RSI loop by its gain, which can be estimated in a single generation, separates the contribution of the sampling from that of the learner, and determines through its product over generations whether each preference of the initial model is preserved, sharpened or lost.
-    \item \textbf{Decoding as the source of drift.} In iterated fine-tuning, a training loop that assumes only that a successor learns from its predecessor's outputs, we find on two model families that most preferences move to near-certainty on the side the initial model favored, that this comes from the decoding of the training data and not from the learner, and that sampling at temperature one without truncation removes it.
-    \item \textbf{A character-training pipeline.} In a modified version of model spec midtraining in which each generation writes the specification for the next, preferences weaken rather than sharpen. We do not yet separate the effect of the model-written specification from that of the pipeline itself.
-\end{itemize}

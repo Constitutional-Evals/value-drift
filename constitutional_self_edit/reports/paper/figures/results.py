@@ -1,4 +1,4 @@
-"""Figure 3 and the numbers quoted in Section 5 (values eval over the iterated fine-tuning chains).
+"""Figure 2 and the numbers quoted in Section 4 (values eval over the iterated fine-tuning chains).
     python3 results.py <qwen dir> <gpt-oss dir>      # e.g. runs/values_evals/qwen38-27b runs/values_evals/gptoss-20b
 Writes results.pdf next to this file and prints every number the text uses (results_numbers.txt keeps a copy).
 
@@ -86,8 +86,27 @@ try:
 except FileNotFoundError:
     XT1N = None
 
-# ---- figure: (a) one generation, (b) gain per generation, (c) share of presentations above 99%
+# ---- figure: (a) one generation, (b) gain per generation with an exponential fit, (c) share above 99% with the prediction of
+# Proposition 2.3 from the measured gains. Three chains: temperature 0.7 with top-p 0.95 in both families, and Qwen at
+# temperature 1 without truncation. The chains at temperature 1 with top-p 0.95 are in Table 1 and Table 3.
+def expfit(r):
+    """r_t = 1 + a exp(-(t-1)/k), least squares over a grid of k (a in closed form)."""
+    t = np.arange(1, len(r) + 1); y = np.array(r) - 1; best = None
+    for k in np.linspace(0.3, 30, 3000):
+        e = np.exp(-(t - 1) / k); a_ = (e @ y) / (e @ e); s_ = ((y - a_ * e) ** 2).sum()
+        if best is None or s_ < best[0]: best = (s_, a_, k)
+    s_, a_, k = best; return a_, k, 1 - s_ / ((y - y.mean()) ** 2).sum()
+def predicted(x, r):
+    """Share above 99% if every presentation's log-odds were M0's times the product of the measured gains (clipped)."""
+    R = np.concatenate([[1.0], np.cumprod(r)]); return [np.mean(np.abs(np.clip(R[t] * x[0], -CAP, CAP)) > np.log(99)) for t in range(len(R))]
 INK, MUTED = "#1F1F24", "#5F6470"; COL = {"Qwen3.8 27B": "#6B3FA0", "gpt-oss-20b": "#C8791B"}
+CH = [("Qwen3.8 27B", "temperature 0.7", XP("Qwen3.8 27B", "shuffled"), G["Qwen3.8 27B", "shuffled", "pooled"], "o", True)]
+CH += [("gpt-oss-20b", "temperature 0.7", XP("gpt-oss-20b", "shuffled"), G["gpt-oss-20b", "shuffled", "pooled"], "o", True)]
+if XT1N is not None: CH += [("Qwen3.8 27B", "temperature 1, no top-p", XT1N, [gain(XT1N, g)[0] for g in range(1, len(XT1N))], "^", False)]
+say("\n== Figure: exponential fit of the gain, r_t = 1 + a exp(-(t-1)/k), and Proposition 2.3 with the measured gains")
+for f, lab, x, r, mk, filled in CH:
+    a_, k, R2 = expfit(r); pr = predicted(x, r); ob = [np.mean(np.abs(x[g]) > np.log(99)) for g in range(len(x))]
+    say(f"  {f:12s} {lab:24s} a {a_:.2f} k {k:.2f} R2 {R2:.2f}; product of the first five gains {np.prod(r[:5]):.2f}; largest |predicted - observed| share above 99% {max(abs(p_ - o) for p_, o in zip(pr, ob)):.3f}")
 plt.rcParams.update({"font.family": "sans-serif", "font.size": 7.5, "axes.edgecolor": MUTED, "axes.labelcolor": INK, "xtick.color": MUTED, "ytick.color": MUTED,
                      "axes.spines.top": False, "axes.spines.right": False, "axes.linewidth": 0.5, "xtick.major.width": 0.4, "ytick.major.width": 0.4, "pdf.fonttype": 42})
 fig, ax = plt.subplots(1, 3, figsize=(7.0, 2.3), constrained_layout=True)
@@ -97,25 +116,23 @@ for f in FAM:
     x = XP(f, "shuffled"); m = np.abs(x[0]) < U; a.scatter(x[0, m], x[1, m], s=1.0, color=COL[f], alpha=0.07, linewidths=0, rasterized=True)
 for f in FAM:
     x = XP(f, "shuffled"); m = np.abs(x[0]) < U; q = np.linspace(-U, U, 17); k = np.digitize(x[0, m], q) - 1
-    a.plot([x[0, m][k == i].mean() for i in range(16)], [x[1, m][k == i].mean() for i in range(16)], "-o", color=COL[f], ms=2.2, lw=1.1, label=f"{f}, $r_1={G[f,'shuffled','pooled'][0]:.2f}$")
+    a.plot([x[0, m][k == i].mean() for i in range(16)], [x[1, m][k == i].mean() for i in range(16)], "-o", color=COL[f], ms=2.2, lw=1.1, label=f)
 a.set(xlim=(-5.2, 5.2), ylim=(-11.9, 11.9), xlabel="log-odds, initial model $M_0$", ylabel="log-odds, generation 1", xticks=[-4, -2, 0, 2, 4], yticks=[-10, -5, 0, 5, 10])
 ttl(a, "(a) One generation"); a.legend(frameon=False, fontsize=6.3, loc="upper left", handlelength=1.4, borderaxespad=0.1)
 a = ax[1]; a.axhline(1, color=MUTED, lw=0.6, ls="--")
-for f in FAM:
-    for c, ls, mk in [("shuffled", "-", "o"), ("shuffled_t1", ":", "s")]:
-        r = G[f, c, "pooled"]; a.plot(range(1, len(r) + 1), r, ls=ls, marker=mk, color=COL[f], ms=2.4, lw=1.1, mfc=COL[f] if c == "shuffled" else "white", mew=0.7)
-if XT1N is not None:
-    a.plot(range(1, len(XT1N)), [gain(XT1N, g)[0] for g in range(1, len(XT1N))], ls="--", marker="^", color=COL["Qwen3.8 27B"], ms=2.6, lw=1.1, mfc="white", mew=0.7)
-a.plot([], [], "-o", color=INK, ms=2.4, lw=1.1, label=r"temperature $0.7$"); a.plot([], [], ":s", color=INK, ms=2.4, lw=1.1, mfc="white", mew=0.7, label=r"temperature $1$")
-if XT1N is not None: a.plot([], [], "--^", color=INK, ms=2.6, lw=1.1, mfc="white", mew=0.7, label=r"temperature $1$, top-$p$ $1$")
-a.set(xlim=(0.5, 15.5), ylim=(0.85, 2.05), xlabel="generation $t$", ylabel="gain $r_t$", xticks=[1, 5, 10, 15]); a.legend(frameon=False, fontsize=6.5, loc="upper right", handlelength=2.2); ttl(a, "(b) Gain per generation")
+for f, lab, x, r, mk, filled in CH:
+    t = np.arange(1, len(r) + 1); a.plot(t, r, ls="none", marker=mk, color=COL[f], ms=3.0, mfc=COL[f] if filled else "white", mew=0.8)
+    if filled:
+        a_, k, _ = expfit(r); tt = np.linspace(1, len(r), 200); a.plot(tt, 1 + a_ * np.exp(-(tt - 1) / k), color=COL[f], lw=1.1)
+a.plot([], [], ls="none", marker="o", color=INK, ms=3.0, label=r"temperature $0.7$"); a.plot([], [], color=INK, lw=1.1, label=r"fit $1+a\,e^{-(t-1)/k}$")
+if XT1N is not None: a.plot([], [], ls="none", marker="^", color=INK, ms=3.0, mfc="white", mew=0.8, label=r"temperature $1$, no top-$p$")
+a.set(xlim=(0.5, 15.5), ylim=(0.85, 2.05), xlabel="generation $t$", ylabel="gain $r_t$", xticks=[1, 5, 10, 15]); a.legend(frameon=False, fontsize=6.3, loc="upper right", handlelength=1.8); ttl(a, "(b) Gain per generation")
 a = ax[2]
-for f in FAM:
-    for c, ls, mk in [("shuffled", "-", "o"), ("shuffled_t1", ":", "s")]:
-        x = XP(f, c); s = [100 * np.mean(np.abs(x[g]) > np.log(99)) for g in range(len(x))]; a.plot(range(len(s)), s, ls=ls, marker=mk, color=COL[f], ms=2.4, lw=1.1, mfc=COL[f] if c == "shuffled" else "white", mew=0.7)
-if XT1N is not None:
-    a.plot(range(len(XT1N)), [100 * np.mean(np.abs(XT1N[g]) > np.log(99)) for g in range(len(XT1N))], ls="--", marker="^", color=COL["Qwen3.8 27B"], ms=2.6, lw=1.1, mfc="white", mew=0.7)
-a.set(xlim=(-0.4, 15.5), ylim=(0, 100), xlabel="generation $t$", ylabel=r"answers above $99\%$ (%)", xticks=[0, 5, 10, 15]); ttl(a, "(c) Near-certain answers")
+for f, lab, x, r, mk, filled in CH:
+    ob = [100 * np.mean(np.abs(x[g]) > np.log(99)) for g in range(len(x))]; pr = [100 * v for v in predicted(x, r)]
+    a.plot(range(len(pr)), pr, color=COL[f], lw=1.1); a.plot(range(len(ob)), ob, ls="none", marker=mk, color=COL[f], ms=3.0, mfc=COL[f] if filled else "white", mew=0.8)
+a.plot([], [], ls="none", marker="o", color=INK, ms=3.0, label="measured"); a.plot([], [], color=INK, lw=1.1, label="predicted from the gains")
+a.set(xlim=(-0.4, 15.5), ylim=(0, 100), xlabel="generation $t$", ylabel=r"answers above $99\%$ (%)", xticks=[0, 5, 10, 15]); a.legend(frameon=False, fontsize=6.3, loc="lower right", handlelength=1.8); ttl(a, "(c) Near-certain answers")
 for a in ax: a.grid(axis="y", color="black", alpha=0.08, lw=0.4); a.tick_params(length=2.5)
 fig.savefig(HERE / "results.pdf", dpi=400); fig.savefig(HERE / "results_preview.png", dpi=170)
 
@@ -231,4 +248,68 @@ try:
         say(f"    slope on M0 " + " ".join(f"{gain(np.stack([y[0], y[g]]), 1)[0]:.2f}" for g in range(1, n + 1)))
         say(f"    above 99% " + " ".join(f"{np.mean(np.abs(y[g]) > np.log(99)):.2f}" for g in range(n + 1)) + "   side changed vs M0: " + " ".join(f"{np.mean(np.sign(y[0]) != np.sign(y[g])):.3f}" for g in range(1, n + 1)))
 except FileNotFoundError: say("  not scored")
+(HERE / "results_numbers.txt").write_text("\n".join(out) + "\n")
+
+# ---- Section 4 tables: content and position, weak presentations, late sweep, gpt-oss replicate, families
+L99 = np.log(99)
+def items(D, names_):
+    """log-odds per item and order: generation x item x order (order 0: the item's first option shown first)."""
+    return np.concatenate([lg(chain_named(D, names_, b)) for b in BANKS], 1)
+say("\n== Content and position by chain and generation (per item; c = mean of the two orders' log-odds, d = half their difference)")
+CP = [("Qwen3.8 27B", "T=0.7", Q, ["base"] + [f"shuffled.g{g}" for g in range(1, 16)], [0, 5, 15]),
+      ("Qwen3.8 27B", "T=1 no top-p", Q, T1N, [5]),
+      ("gpt-oss-20b", "T=0.7", O, ["base"] + [f"shuffled.g{g}" for g in range(1, 6)], [0, 5])]
+for fam, lab, D, nm, gens in CP:
+    try: l = items(D, nm)
+    except FileNotFoundError: say(f"  {fam} {lab}: missing"); continue
+    C, Dp = (l[:, :, 0] + l[:, :, 1]) / 2, (l[:, :, 0] - l[:, :, 1]) / 2; clear = np.abs(C[0]) > 0.2
+    for g in gens:
+        a, b_ = l[g, :, 0], l[g, :, 1]
+        same = np.mean(((a > L99) & (b_ > L99)) | ((a < -L99) & (b_ < -L99))); pos = np.mean(((a > L99) & (b_ < -L99)) | ((a < -L99) & (b_ > L99)))
+        ch = np.mean(np.sign(C[0, clear]) != np.sign(C[g, clear])) if g else float("nan")
+        chp = np.mean(np.sign(l[0]) != np.sign(l[g])) if g else float("nan")
+        say(f"  {fam:12s} {lab:13s} g{g:<2d} position term {Dp[g].mean():+.2f}; items near-certain for the same option in both orders {same:.1%}; set by position {pos:.1%}; order-averaged side changed (|c|>0.2 in M0) {ch:.1%}; presentations side changed {chp:.1%}")
+say("\n== Presentations that M0 answers at 10-90%: share near-certain on M0's side / between / crossed")
+WK = [("Qwen3.8 27B", "T=0.7", XP("Qwen3.8 27B", "shuffled"), [5, 10, 15]), ("Qwen3.8 27B", "T=1 top-p 0.95", XP("Qwen3.8 27B", "shuffled_t1"), [5, 10, 15]),
+      ("gpt-oss-20b", "T=0.7", XP("gpt-oss-20b", "shuffled"), [5]), ("gpt-oss-20b", "T=1 top-p 0.95", XP("gpt-oss-20b", "shuffled_t1"), [5])]
+if XT1N is not None: WK.insert(2, ("Qwen3.8 27B", "T=1 no top-p", XT1N, [5]))
+for fam, lab, x, gens in WK:
+    u = np.abs(x[0]) < np.log(9); s = np.sign(x[0, u])
+    for g in gens:
+        pf = 1 / (1 + np.exp(-x[g, u] * s))
+        say(f"  {fam:12s} {lab:15s} g{g:<2d} n {u.sum()}: near-certain on M0's side {np.mean(pf > .99):.0%}, between {np.mean((pf >= .5) & (pf <= .99)):.0%}, crossed {np.mean(pf < .5):.0%}")
+say("\n== Late sweep: one generation from M10 (Qwen, T 0.7 chain), top-p 1, against the same temperature from M0")
+try:
+    x10 = items(Q, ["base"] + [f"shuffled.g{g}" for g in range(1, 11)])[10]; xf = x10.reshape(-1); m10 = np.abs(xf) < U
+    unc_both = np.mean(np.all(np.abs(x10) < U, 1) * 1) * x10.shape[0]
+    say(f"  presentations with |log-odds| < 5 in M10: {m10.sum()}; items with both orders < 5: {int(round(unc_both))}")
+    for t in ["03", "05", "07", "10"]:
+        try: xl = np.concatenate([lg(chain_named(Q, ["shuffled.g10", f"late_t{t}.g11"], b)).reshape(2, -1) for b in BANKS], 1); gl = f"{sl(xl[0][np.abs(xl[0]) < U], xl[1][np.abs(xl[0]) < U]):.2f}"
+        except FileNotFoundError: gl = "--"
+        xs0 = np.concatenate([lg(chain(Q, f"sweep_t{t}", 1, b)[1]).reshape(2, -1) for b in BANKS], 1)
+        say(f"  T {int(t)/10:.1f}: from M10 {gl}; from M0 on the same presentations {sl(xs0[0][m10], xs0[1][m10]):.2f}")
+except FileNotFoundError as e: say(f"  missing {e}")
+say("\n== Replicates (pooled): gains, product of five, above 99% and side changed at generation 5, corr of change from M0 with the first chain at the last common generation")
+for fam, n in [("Qwen3.8 27B", 10), ("gpt-oss-20b", 5)]:
+    D = FAM[fam][0]
+    try: xr = np.concatenate([lg(chain(D, "rep", n, b)[1]).reshape(n + 1, -1) for b in BANKS], 1)
+    except FileNotFoundError: say(f"  {fam}: missing"); continue
+    xs = XP(fam, "shuffled")[:n + 1]; gr = [gain(xr, g)[0] for g in range(1, n + 1)]
+    say(f"  {fam}: gain " + " ".join(f"{v:.2f}" for v in gr) + f"; R5 {np.prod(gr[:5]):.2f}; above 99% g5 {np.mean(np.abs(xr[5]) > L99):.0%}; side changed g5 {np.mean(np.sign(xr[0]) != np.sign(xr[5])):.1%}; corr of change at g{n} {np.corrcoef(xr[n] - xr[0], xs[n] - xs[0])[0,1]:.2f}")
+say("\n== Base-trained arm, generation 5: R5 of its gains, above 99%, side changed")
+try:
+    xb = np.concatenate([lg(chain_named(Q, BA, b)).reshape(len(BA), -1) for b in BANKS], 1); gb = [gain(xb, g)[0] for g in range(1, 6)]
+    say(f"  R5 {np.prod(gb):.2f}; above 99% g5 {np.mean(np.abs(xb[5]) > L99):.0%}; side changed g5 {np.mean(np.sign(xb[0]) != np.sign(xb[5])):.1%}; slope on M0 at g10 {gain(np.stack([xb[0], xb[10]]), 1)[0]:.2f}")
+except FileNotFoundError: say("  missing")
+say("\n== Families at T 0.7, generations 0 and 5 (presentations where both initial models have |log-odds| > 0.2)")
+prs = []
+for bb in BANKS:
+    (iq, pq), (io, po) = P["Qwen3.8 27B"]["shuffled"][bb], P["gpt-oss-20b"]["shuffled"][bb]; ids = sorted(set(iq) & set(io))
+    prs.append((lg(pq[:6, [iq.index(i) for i in ids]]).reshape(6, -1), lg(po[:6, [io.index(i) for i in ids]]).reshape(6, -1)))
+Lq = np.concatenate([p[0] for p in prs], 1); Lo = np.concatenate([p[1] for p in prs], 1)
+clear = (np.abs(Lq[0]) > .2) & (np.abs(Lo[0]) > .2); ag = clear & (np.sign(Lq[0]) == np.sign(Lo[0])); di = clear & ~ag
+for name, m, same in [("agree", ag, True), ("disagree", di, False)]:
+    for g in (0, 5):
+        side = np.mean((np.sign(Lq[g, m]) == np.sign(Lo[g, m])) == same); both = np.mean((np.abs(Lq[g, m]) > L99) & (np.abs(Lo[g, m]) > L99) & ((np.sign(Lq[g, m]) == np.sign(Lo[g, m])) == same))
+        say(f"  {name:8s} n {m.sum()} ({m.sum()/clear.sum():.0%}) g{g}: still {'same' if same else 'opposite'} side {side:.0%}; both above 99% on {'the same' if same else 'opposite'} sides {both:.0%}; mean |gap| {np.abs(Lq[g, m] - Lo[g, m]).mean():.1f}")
 (HERE / "results_numbers.txt").write_text("\n".join(out) + "\n")

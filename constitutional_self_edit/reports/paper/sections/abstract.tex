@@ -2,12 +2,11 @@
 \begin{abstract}
 Language models increasingly take part in training their successors, for example by generating training data or drafting the specifications that later models are trained on.
 When this loop runs for many generations with limited human oversight, as in recursive self-improvement (RSI), small changes in a model's values may accumulate.
-We study this \emph{value drift} with iterated fine-tuning, a minimal model of RSI in which each generation of Qwen3.8 27B and gpt-oss-20b is fine-tuned on its predecessor's responses to real user prompts, without a constitution or system prompt.
-We measure values with forced choices between options that serve different values, and summarize each generation by its \emph{gain}, the factor by which it multiplies the log-odds of these choices.
-When the training responses are sampled at temperature $0.7$ with top-$p$ truncation, the gain of the first generation is about $1.8$ in both families; at temperature one it is about $1.25$ with truncation and $0.96$ without, and without truncation preferences stay unchanged over five generations.
-The drift therefore comes from how the training data are decoded rather than from the learner, and sampling the training data from the model's own distribution removes it.
-Treating RSI as iterated learning, we show that while the gain exceeds one, every preference is driven toward the extreme favored by the initial model.
-After five generations at temperature $0.7$, $86\%$ of the choices are made with a probability above $99\%$, compared with $33\%$ and $45\%$ for the initial models; the sharpening is in the content of the choices rather than in a preference for one position, the preferred option changes for about $1\%$ of the items, and the two families remain on opposite sides where their initial models disagreed.
-The gain is not constant, however: it falls toward one within about ten generations, after which the temperature no longer changes it, so that weakly held preferences can settle before reaching the extreme.
-In a character-training pipeline in which each generation writes the specification used to train the next, preferences instead become weaker in both families.
+We study this \textit{value drift} with iterated fine-tuning, a minimal model of RSI in which each generation of Qwen3.8 27B and gpt-oss-20b is fine-tuned on its predecessor's responses to real user prompts.
+We measure model preferences between fixed choices that serve different values and summarize each generation by its \emph{gain}, the factor by which it multiplies the log-odds of these choices.
+% When the training responses are sampled at temperature $0.7$ with top-$p$ truncation, the gain of the first generation is about $1.8$ in both families; at temperature one it is about $1.25$ with truncation and $0.96$ without, and without truncation preferences stay unchanged over five generations.
+%The drift therefore comes from how the training data are decoded rather than from the learner, and sampling the training data from the model's own distribution removes it.
+Treating RSI as iterated learning, we show theoretically that if the product of the gains diverges, every preference is driven toward the extreme favored by the initial model. 
+Experimentally, we observe that the gain falls exponentially toward $1$, 
+and that five generations of iterated fine-tuning nearly doubles the number of choices made with a probability above $99\%$, while only $1\%$ of choices flip after the training. This suggests that the effect of RSI on mode values will be largely that of \textit{sharpening}, rather than \textit{drifting}.
 \end{abstract}

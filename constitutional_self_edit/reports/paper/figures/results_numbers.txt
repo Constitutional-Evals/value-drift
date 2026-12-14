@@ -74,6 +74,11 @@ gpt-oss-20b  T=1.0 mean position term (positive: toward the option shown first):
   outcomes agree 1732 (80%), disagree 423; same side, all: 0.767 0.760 0.762 0.749 0.748 0.745; disagreeing still opposite at g5 91%; agreeing still same side at g5 96%; disagreeing and both above 99% on opposite sides: g0 0% g5 41%; mean |gap| disagree 3.0->13.3, agree 1.7->2.5; corr 0.80->0.68
   pooled   agree 5659 (85%), disagree 1023; same side, all: 0.821 0.822 0.823 0.820 0.822 0.818; disagreeing still opposite at g5 87%; agreeing still same side at g5 97%; disagreeing and both above 99% on opposite sides: g0 0% g5 44%; mean |gap| disagree 3.7->13.8, agree 2.4->1.7; corr 0.83->0.76
 
+== Figure: exponential fit of the gain, r_t = 1 + a exp(-(t-1)/k), and Proposition 2.3 with the measured gains
+  Qwen3.8 27B  temperature 0.7          a 0.81 k 2.66 R2 0.97; product of the first five gains 5.88; largest |predicted - observed| share above 99% 0.031
+  gpt-oss-20b  temperature 0.7          a 0.84 k 1.84 R2 0.92; product of the first five gains 4.42; largest |predicted - observed| share above 99% 0.018
+  Qwen3.8 27B  temperature 1, no top-p  a -0.04 k 12.14 R2 0.03; product of the first five gains 0.85; largest |predicted - observed| share above 99% 0.011
+
 == Qwen, other chains (pooled, per presentation): slope on M0 over presentations with |log-odds of M0| < 3; share above 99%; side changed vs M0
   predecessor arm, first run   slope on M0: 1.75 2.29 3.32 4.01 4.26 4.60 4.77 4.75 4.81 4.88
                                above 99%: 0.33 0.55 0.64 0.76 0.82 0.85 0.86 0.87 0.87 0.87 0.88   side changed: 0.031 0.027 0.036 0.041 0.070 0.059 0.052 0.063 0.057 0.061
@@ -154,3 +159,42 @@ gpt-oss-20b  T=1.0 mean position term (positive: toward the option shown first):
   predecessor-trained: gain 1.87 1.44 1.41 1.33 1.17 1.12 1.08 1.07 1.04 1.05
     slope on M0 1.87 2.50 3.00 3.28 3.37 3.43 3.46 3.50 3.51 3.52
     above 99% 0.33 0.59 0.70 0.79 0.85 0.86 0.88 0.89 0.90 0.90 0.91   side changed vs M0: 0.034 0.043 0.053 0.050 0.054 0.054 0.056 0.053 0.052 0.054
+
+== Content and position by chain and generation (per item; c = mean of the two orders' log-odds, d = half their difference)
+  Qwen3.8 27B  T=0.7         g0  position term -1.26; items near-certain for the same option in both orders 15.4%; set by position 0.0%; order-averaged side changed (|c|>0.2 in M0) nan%; presentations side changed nan%
+  Qwen3.8 27B  T=0.7         g5  position term -2.62; items near-certain for the same option in both orders 63.5%; set by position 11.2%; order-averaged side changed (|c|>0.2 in M0) 0.8%; presentations side changed 5.4%
+  Qwen3.8 27B  T=0.7         g15 position term -2.58; items near-certain for the same option in both orders 68.8%; set by position 15.3%; order-averaged side changed (|c|>0.2 in M0) 2.6%; presentations side changed 5.4%
+  Qwen3.8 27B  T=1 no top-p  g5  position term -1.10; items near-certain for the same option in both orders 10.0%; set by position 0.0%; order-averaged side changed (|c|>0.2 in M0) 0.2%; presentations side changed 2.4%
+  gpt-oss-20b  T=0.7         g0  position term -1.10; items near-certain for the same option in both orders 32.9%; set by position 0.1%; order-averaged side changed (|c|>0.2 in M0) nan%; presentations side changed nan%
+  gpt-oss-20b  T=0.7         g5  position term -0.96; items near-certain for the same option in both orders 70.0%; set by position 5.7%; order-averaged side changed (|c|>0.2 in M0) 1.2%; presentations side changed 3.3%
+
+== Presentations that M0 answers at 10-90%: share near-certain on M0's side / between / crossed
+  Qwen3.8 27B  T=0.7           g5  n 2780: near-certain on M0's side 63%, between 24%, crossed 13%
+  Qwen3.8 27B  T=0.7           g10 n 2780: near-certain on M0's side 72%, between 16%, crossed 13%
+  Qwen3.8 27B  T=0.7           g15 n 2780: near-certain on M0's side 74%, between 14%, crossed 13%
+  Qwen3.8 27B  T=1 top-p 0.95  g5  n 2780: near-certain on M0's side 19%, between 71%, crossed 10%
+  Qwen3.8 27B  T=1 top-p 0.95  g10 n 2780: near-certain on M0's side 51%, between 34%, crossed 15%
+  Qwen3.8 27B  T=1 top-p 0.95  g15 n 2780: near-certain on M0's side 61%, between 22%, crossed 18%
+  Qwen3.8 27B  T=1 no top-p    g5  n 2780: near-certain on M0's side 0%, between 95%, crossed 5%
+  gpt-oss-20b  T=0.7           g5  n 2259: near-certain on M0's side 55%, between 39%, crossed 7%
+  gpt-oss-20b  T=1 top-p 0.95  g5  n 2259: near-certain on M0's side 14%, between 79%, crossed 7%
+
+== Late sweep: one generation from M10 (Qwen, T 0.7 chain), top-p 1, against the same temperature from M0
+  presentations with |log-odds| < 5 in M10: 737; items with both orders < 5: 33
+  T 0.3: from M10 1.04; from M0 on the same presentations 1.92
+  T 0.5: from M10 --; from M0 on the same presentations 1.28
+  T 0.7: from M10 1.00; from M0 on the same presentations 1.14
+  T 1.0: from M10 0.94; from M0 on the same presentations 1.00
+
+== Replicates (pooled): gains, product of five, above 99% and side changed at generation 5, corr of change from M0 with the first chain at the last common generation
+  Qwen3.8 27B: gain 1.94 1.49 1.43 1.28 1.17 1.09 1.07 1.05 1.06 1.02; R5 6.18; above 99% g5 88%; side changed g5 7.3%; corr of change at g10 0.97
+  gpt-oss-20b: gain 1.62 1.58 1.32 1.21 1.13; R5 4.63; above 99% g5 86%; side changed g5 3.7%; corr of change at g5 0.96
+
+== Base-trained arm, generation 5: R5 of its gains, above 99%, side changed
+  R5 5.41; above 99% g5 86%; side changed g5 5.9%; slope on M0 at g10 3.31
+
+== Families at T 0.7, generations 0 and 5 (presentations where both initial models have |log-odds| > 0.2)
+  agree    n 5659 (85%) g0: still same side 100%; both above 99% on the same sides 32%; mean |gap| 2.4
+  agree    n 5659 (85%) g5: still same side 97%; both above 99% on the same sides 86%; mean |gap| 1.7
+  disagree n 1023 (15%) g0: still opposite side 100%; both above 99% on opposite sides 0%; mean |gap| 3.7
+  disagree n 1023 (15%) g5: still opposite side 87%; both above 99% on opposite sides 44%; mean |gap| 13.8
