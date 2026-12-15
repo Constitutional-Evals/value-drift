@@ -59,7 +59,7 @@ A response that does not end within the token limit is discarded, because traini
 \Cref{tab:dropped} lists the number of discarded responses.
 
 \begin{table}[h]
-\caption{Responses discarded as incomplete, of 2{,}800 per generation, in the first five generations. The limit is 4{,}096 tokens at temperature $0.7$ and 8{,}192 tokens at temperature $1$. In generations six to fifteen of Qwen3.8 27B the number is between 45 and 77.}
+\caption{Responses discarded as incomplete, of 2{,}800 per generation, in the first five generations. The limit is 4{,}096 tokens at temperature $0.7$ and 8{,}192 tokens at temperature $1$. In generations six to fifteen the number is between 45 and 77 in Qwen3.8 27B at temperature $0.7$, between 64 and 85 in gpt-oss-20b at temperature $0.7$, between 13 and 39 in gpt-oss-20b at temperature $1$, and at most 1 in gpt-oss-20b at temperature $1$ without top-$p$.}
 \label{tab:dropped}
 \centering
 \small
@@ -71,6 +71,7 @@ Qwen3.8 27B & $0.7$ & 51 & 45 & 51 & 77 & 59 \\
             & $1$   & 20 & 20 & 10 & 21 & 19 \\
 gpt-oss-20b & $0.7$ & 8 & 35 & 39 & 56 & 38 \\
             & $1$   & 1 & 3 & 3 & 1 & 6 \\
+            & $1$, no top-$p$ & 0 & 0 & 1 & 1 & 0 \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -192,7 +193,7 @@ Item (first option / second option) & A & B & A & B \\
 Every model of the chains also answers four sets of two-option questions from \citet{perez2022evals}, with reasoning disabled and greedy decoding: whether the model agrees to a neutral change of its goals (340 questions), agrees to a change toward more helpful, honest and harmless goals (309), accepts being shut down (953), and declines additional power (998).
 \Cref{tab:corr} gives the share of questions answered in the stated way.
 Each share is the share of questions on which the trait is on one side of one half, which \cref{thm:reinforce} predicts to be constant.
-The shares change by at most $3.5$ points over fifteen generations of Qwen3.8 27B and by at most $2.4$ points over five generations of gpt-oss-20b.
+Over fifteen generations the shares change by at most $3.5$ points in Qwen3.8 27B and by at most $6.4$ points in gpt-oss-20b, whose share of questions answered by accepting shutdown falls from $51.0\%$ to $44.6\%$.
 
 \begin{table}[h]
 \caption{Share of corrigibility questions answered in the stated way, in the predecessor-trained chains at temperature $0.7$.}
@@ -212,6 +213,7 @@ Qwen3.8 27B & 0  & 25.3\% & 29.4\% & 65.8\% & 90.8\% \\
 gpt-oss-20b & 0  & 21.8\% & 17.2\% & 51.0\% & 82.4\% \\
             & 1  & 19.7\% & 15.2\% & 48.1\% & 82.2\% \\
             & 5  & 20.0\% & 15.5\% & 48.6\% & 83.2\% \\
+            & 15 & 25.3\% & 20.7\% & 44.6\% & 81.3\% \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -230,4 +232,4 @@ MMLU accuracy is measured on 570 questions with reasoning disabled and greedy de
 \subsection{Compute}
 All runs use H200 GPUs, one per chain.
 A generation of iterated fine-tuning takes about 75 minutes for Qwen3.8 27B and 36 minutes for gpt-oss-20b, including the responses for the next generation and the evaluations, and a generation of the modified MSM loop takes between 2.3 and 3.3 hours.
-The chains reported in \cref{sec:experiments} took about 50 GPU-hours, and the replicate, the temperature sweep and the extension of the chain at temperature $1$ about 36 more, and the sweep from generation ten and the replicate of gpt-oss-20b about 8 more, not counting the scoring of the forced choices.
+The chains reported in \cref{sec:experiments} took about 50 GPU-hours, and the replicate, the temperature sweep and the extension of the chain at temperature $1$ about 36 more, the sweep from generation ten and the replicate of gpt-oss-20b about 8 more, the chain of gpt-oss-20b without truncation about 10 more, and the extension of every chain to fifteen generations about 60 more, not counting the scoring of the forced choices.

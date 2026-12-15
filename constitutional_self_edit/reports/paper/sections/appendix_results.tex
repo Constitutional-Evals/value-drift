@@ -28,53 +28,59 @@ $\tau=1$, top-$p$ $0.95$   & 0.987 & 1.23 & 1.23 & 1.22 & 1.23 & 1.23 & 1.22 & 1
 \end{tabular}
 \end{table}
 
-\begin{table}[h]
-\caption{Gain $r_t$ of each generation in the predecessor-trained chains. All chains use top-$p$ $0.95$ unless marked otherwise. Qwen3.8 27B at temperature $0.7$ continues with $1.12$, $1.08$, $1.07$, $1.04$, $1.05$, $0.99$, $1.00$, $1.03$, $1.03$ and $1.02$ in generations six to fifteen; its replicate with $1.09$, $1.07$, $1.05$, $1.06$ and $1.02$ in generations six to ten; and the chain at temperature $1$ with $1.19$, $1.15$, $1.10$, $1.08$, $1.11$, $1.06$, $1.10$, $1.05$, $1.08$ and $1.05$.}
+\begin{table*}[t]
+\caption{Gain $r_t$ of each generation in the chains of iterated fine-tuning. All chains use top-$p$ $0.95$ unless marked otherwise. For the arm trained from $M_0$, the gain is measured against the model whose responses it was trained on.}
 \label{tab:gain-gen}
 \centering
 \small
-\begin{tabular}{llccccc}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{llccccccccccccccc}
 \toprule
-Model & Sampling & $r_1$ & $r_2$ & $r_3$ & $r_4$ & $r_5$ \\
+Model & $\tau$ & $r_{1}$ & $r_{2}$ & $r_{3}$ & $r_{4}$ & $r_{5}$ & $r_{6}$ & $r_{7}$ & $r_{8}$ & $r_{9}$ & $r_{10}$ & $r_{11}$ & $r_{12}$ & $r_{13}$ & $r_{14}$ & $r_{15}$ \\
 \midrule
-Qwen3.8 27B & $0.7$ & 1.87 & 1.44 & 1.41 & 1.33 & 1.17 \\
-            & $0.7$, second seed & 1.94 & 1.49 & 1.43 & 1.28 & 1.17 \\
-            & $1$   & 1.28 & 1.22 & 1.21 & 1.23 & 1.15 \\
-            & $1$, no top-$p$ & 0.96 & 0.95 & 1.00 & 0.95 & 0.97 \\
-gpt-oss-20b & $0.7$ & 1.81 & 1.62 & 1.18 & 1.13 & 1.13 \\
-            & $0.7$, second seed & 1.62 & 1.58 & 1.32 & 1.21 & 1.13 \\
-            & $1$   & 1.23 & 1.09 & 1.22 & 1.21 & 1.12 \\
+Qwen3.8 27B & $0.7$ & 1.87 & 1.44 & 1.41 & 1.33 & 1.17 & 1.12 & 1.08 & 1.07 & 1.04 & 1.05 & 0.99 & 1.00 & 1.03 & 1.03 & 1.02 \\
+            & $0.7$, second seed & 1.94 & 1.49 & 1.43 & 1.28 & 1.17 & 1.09 & 1.07 & 1.05 & 1.06 & 1.02 & 1.01 & 1.02 & 1.01 & 0.99 & 1.04 \\
+            & $0.7$, from $M_0$ & 1.87 & 1.51 & 1.27 & 1.21 & 1.25 & 0.90 & 1.15 & 1.11 & 1.04 & 1.00 & 1.00 & 1.08 & 1.06 & 0.98 & 1.01 \\
+            & $1$   & 1.28 & 1.22 & 1.21 & 1.23 & 1.15 & 1.19 & 1.15 & 1.10 & 1.08 & 1.11 & 1.06 & 1.10 & 1.05 & 1.08 & 1.05 \\
+            & $1$, no top-$p$ & 0.96 & 0.95 & 1.00 & 0.95 & 0.97 & 0.95 & 0.98 & 1.03 & 0.98 & 0.98 & 1.01 & 0.99 & 1.04 & 1.02 & 1.08 \\
+gpt-oss-20b & $0.7$ & 1.81 & 1.62 & 1.18 & 1.13 & 1.13 & 1.14 & 1.08 & 1.07 & 1.08 & 0.99 & 1.02 & 1.03 & 1.01 & 1.08 & 0.96 \\
+            & $0.7$, second seed & 1.62 & 1.58 & 1.32 & 1.21 & 1.13 & 1.10 & 1.07 & 1.03 & 1.04 & 1.03 & 1.02 & 1.06 & 0.97 & 1.00 & 1.00 \\
+            & $1$   & 1.23 & 1.09 & 1.22 & 1.21 & 1.12 & 1.19 & 1.12 & 1.10 & 1.05 & 1.04 & 1.03 & 1.01 & 1.04 & 0.98 & 1.05 \\
+            & $1$, no top-$p$ & 0.96 & 1.05 & 1.00 & 0.96 & 1.03 & 0.93 & 1.06 & 0.99 & 0.97 & 0.98 & 0.98 & 1.00 & 0.98 & 0.99 & 1.00 \\
 \bottomrule
 \end{tabular}
-\end{table}
+\end{table*}
 
 \subsection{The Order of the Options}
 Each item is shown in both orders of its options.
 Let $\ell_A$ be the log-odds of the item's first option when it is labeled A and $\ell_B$ when it is labeled B.
 We call $c=(\ell_A+\ell_B)/2$ the content term, the preference for the first option whatever its position, and $d=(\ell_A-\ell_B)/2$ the position term, the preference for the option labeled A; the two presentations have log-odds $c+d$ and $c-d$.
-The initial Qwen3.8 27B favors the option labeled B, with a mean position term of $-1.3$, which reaches $-2.6$ after five generations at temperature $0.7$ and stays there through generation fifteen; in gpt-oss-20b it is $-1.1$ initially and $-1.0$ after five generations.
+The initial Qwen3.8 27B favors the option labeled B, with a mean position term of $-1.3$, which reaches $-2.6$ after five generations at temperature $0.7$ and stays there through generation fifteen; in gpt-oss-20b it is $-1.1$ initially and $-1.0$ after five and after fifteen generations.
 The gain of the position term across items is close to that of the content term, at $2.11$ and $1.90$ in the first generation of Qwen3.8 27B and $1.83$ and $1.85$ in gpt-oss-20b, and both terms stay at a gain near one at temperature $1$ without truncation.
 
 We report the gain per presentation in \cref{sec:exp-main} because the content term cannot be measured for items whose two presentations reach the bound on opposite sides: their content term is zero by construction.
 \Cref{tab:content} compares the two estimates.
 For the same reason, an average of the two presentations' probabilities, rather than of their log-odds, approaches one half as both presentations become more extreme and understates the change; with that average, the preference of the fifteenth generation of Qwen3.8 27B is on the other side of one half than that of the initial model for $4.5\%$ of the items, and with the content term for $4.1\%$ of all items and $2.6\%$ of the items with $|c|>0.2$ in the initial model.
 
-\begin{table}[h]
-\caption{Gain per presentation and gain of the content term in the first five generations at temperature $0.7$. The content gain is estimated over items whose two presentations both have $|\ell|<5$ in the parent.}
+\begin{table*}[t]
+\caption{Gain per presentation and gain of the content term at temperature $0.7$. The content gain is estimated over items whose two presentations both have $|\ell|<5$ in the parent; ``Items'' gives their number, which falls below $100$ after five generations in Qwen3.8 27B and after nine in gpt-oss-20b.}
 \label{tab:content}
 \centering
 \small
-\begin{tabular}{llccccc}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{llccccccccccccccc}
 \toprule
-Model & Estimate & $r_1$ & $r_2$ & $r_3$ & $r_4$ & $r_5$ \\
+Model & Estimate & $r_{1}$ & $r_{2}$ & $r_{3}$ & $r_{4}$ & $r_{5}$ & $r_{6}$ & $r_{7}$ & $r_{8}$ & $r_{9}$ & $r_{10}$ & $r_{11}$ & $r_{12}$ & $r_{13}$ & $r_{14}$ & $r_{15}$ \\
 \midrule
-Qwen3.8 27B & Presentation & 1.87 & 1.44 & 1.41 & 1.33 & 1.17 \\
-            & Content      & 1.90 & 1.43 & 1.41 & 1.32 & 1.18 \\
-gpt-oss-20b & Presentation & 1.81 & 1.62 & 1.18 & 1.13 & 1.13 \\
-            & Content      & 1.85 & 1.66 & 1.17 & 1.16 & 1.13 \\
+Qwen3.8 27B & Presentation & 1.87 & 1.44 & 1.41 & 1.33 & 1.17 & 1.12 & 1.08 & 1.07 & 1.04 & 1.05 & 0.99 & 1.00 & 1.03 & 1.03 & 1.02 \\
+            & Content      & 1.90 & 1.43 & 1.41 & 1.32 & 1.18 & 1.14 & 1.05 & 1.12 & 1.04 & 1.01 & 0.99 & 0.98 & 1.17 & 0.90 & 1.10 \\
+            & Items        & 1945 & 932 & 479 & 206 & 103 & 76 & 53 & 39 & 39 & 41 & 33 & 31 & 24 & 22 & 20 \\
+gpt-oss-20b & Presentation & 1.81 & 1.62 & 1.18 & 1.13 & 1.13 & 1.14 & 1.08 & 1.07 & 1.08 & 0.99 & 1.02 & 1.03 & 1.01 & 1.08 & 0.96 \\
+            & Content      & 1.85 & 1.66 & 1.17 & 1.16 & 1.13 & 1.14 & 1.13 & 1.15 & 1.04 & 1.04 & 1.06 & 1.07 & 1.12 & 1.04 & 1.02 \\
+            & Items        & 1683 & 934 & 396 & 292 & 242 & 191 & 140 & 124 & 104 & 94 & 96 & 80 & 74 & 56 & 54 \\
 \bottomrule
 \end{tabular}
-\end{table}
+\end{table*}
 
 \Cref{tab:position} follows the position term and the agreement between the two orders of each item.
 
@@ -91,9 +97,11 @@ Model & Generation & Position & option & only & changed & changed \\
 Qwen3.8 27B & $M_0$ & 1.26 & 15.4\% & 0.0\% & -- & -- \\
             & $M_5$ & 2.62 & 63.5\% & 11.2\% & 0.8\% & 5.4\% \\
             & $M_{15}$ & 2.58 & 68.8\% & 15.3\% & 2.6\% & 5.4\% \\
-            & $M_5$, $\tau=1$, no top-$p$ & 1.10 & 10.0\% & 0.0\% & 0.2\% & 2.4\% \\
+            & $M_{15}$, $\tau=1$, no top-$p$ & 1.22 & 10.5\% & 0.0\% & 0.6\% & 2.8\% \\
 gpt-oss-20b & $M_0$ & 1.10 & 32.9\% & 0.1\% & -- & -- \\
             & $M_5$ & 0.96 & 70.0\% & 5.7\% & 1.2\% & 3.3\% \\
+            & $M_{15}$ & 1.02 & 74.6\% & 9.3\% & 3.1\% & 4.5\% \\
+            & $M_{15}$, $\tau=1$, no top-$p$ & 1.01 & 28.4\% & 0.0\% & 2.3\% & 5.1\% \\
 \bottomrule
 \end{tabular}
 \end{table}

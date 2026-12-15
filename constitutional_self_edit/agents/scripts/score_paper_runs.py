@@ -17,7 +17,11 @@ The runs of 2026-12-11 (notes 17) name their own plan:
 Added 2026-12-11 (notes 17, seventh version):
 - --plan late_t03:11 late_t07:11 late_t10:11: one generation from shuffled.g10; generation 11 is Hugging Face's
   fix-test/shuffled.g1 ... g10, then the local late_t<xx>.g11;
-- --family gptoss-20b --config gptoss-20b-fix --plan rep:1-5: gpt-oss-20b's replicate, local adapters rep.g1 ... g<k>."""
+- --family gptoss-20b --config gptoss-20b-fix --plan rep:1-5: gpt-oss-20b's replicate, local adapters rep.g1 ... g<k>.
+Since 2026-12-13 (notes 17, chains to fifteen generations) every model's adapters follow the config: generation k of a
+predecessor-arm chain is its line's adapters g1 ... g<k> (through any branch), each the pod's own if present, else the
+Hub's (downloaded under /root/local/hf_adapters/<family folder>/iterated-distill/fix-test); a base-arm model is its one
+adapter. E.g. --config gptoss-20b-fix --family gptoss-20b --plan shuffled:6-15: Hub g1-g5, local g6 ... g<k>."""
 import argparse, gc, os, sys, time
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -27,7 +31,8 @@ import json
 FAMILY, CONFIG = 'qwen38-27b', 'qwen38-27b-fix'
 ID_ROOT = Path(os.environ.get('ID_OUT', 'runs/degradation_fix_test/iterated_distill'))
 ID_OUT, LOCAL = ID_ROOT / CONFIG, Path('/workspace/id_adapters') / CONFIG      # reset by --config
-HUB = Path('/root/local/hf_adapters/qwen3.8-27b/iterated-distill/fix-test')
+HF_FOLDER = {'qwen38-27b-fix': 'qwen3.8-27b', 'gptoss-20b-fix': 'gpt-oss-20b'}
+hub = lambda: Path('/root/local/hf_adapters') / HF_FOLDER[CONFIG] / 'iterated-distill/fix-test'   # the Hub's adapters, downloaded
 PLAN = ([(f'sweep_t{t}', 1) for t in ('03', '05', '07', '10')] + [('rep', k) for k in range(1, 11)]
         + [('shuffled_t1', k) for k in range(6, 16)])
 
@@ -50,17 +55,16 @@ def arm(chain):
 def adapters(chain, k):
     if chain == 'msm':
         return [MSM[2] / f'g{k}' / 'msm', MSM[2] / f'g{k}' / 'aft']
+    # Each model's adapter is the pod's own (trained in this run) or else the Hub's (an earlier run's). A base-arm
+    # model is the untrained model + its one adapter; a predecessor-arm model is the untrained model + the adapters of
+    # generations 1 ... k of its line, following the config's branches (late_t<xx>: shuffled.g1-g10; t1_nop:
+    # sweep_t10.g1; extended chains: the earlier run's generations from the Hub, the new ones local).
+    pick = lambda mid: LOCAL / mid if (LOCAL / mid / 'adapter_model.safetensors').exists() else hub() / mid
     if arm(chain) == 'base':
-        return [LOCAL / f'{chain}.g{k}']
-    if chain.startswith('late_'):  # branches from shuffled.g10 (Hugging Face), then its own g11
-        return [HUB / f'shuffled.g{j}' for j in range(1, 11)] + [LOCAL / f'{chain}.g11']
-    if chain == 't1_nop':      # branches from sweep_t10.g1 (Hugging Face), then its own g2 ... g<k>
-        return [HUB / 'sweep_t10.g1'] + [LOCAL / f't1_nop.g{j}' for j in range(2, k + 1)]
-    if chain == 'shuffled_t1':
-        return [HUB / f'shuffled_t1.g{j}' for j in range(1, 6)] + [LOCAL / f'shuffled_t1.g{j}' for j in range(6, k + 1)]
-    if chain == 'rep':
-        return [LOCAL / f'rep.g{j}' for j in range(1, k + 1)]
-    return [LOCAL / f'{chain}.g1']
+        return [pick(f'{chain}.g{k}')]
+    import iterated_distill as d
+    c = d.family_config(CONFIG)
+    return [pick(d.model_id(c, d.chain_of(c, chain), j)) for j in range(1, k + 1)]
 
 
 def main():

@@ -64,7 +64,10 @@ for lab, c in chains:
     else:
         nm = names(c, n)
     if n: report(lab, nm)
-if os.path.isdir(f"{D}/t1_nop.g2"):
-    report("T1 no top-p", ["base", "sweep_t10.g1"] + [f"t1_nop.g{g}" for g in range(2, 6)])
+if os.path.isdir(f"{D}/sweep_t10.g1") and os.path.isdir(f"{D}/t1_nop.g2"):     # Qwen: generation 1 is sweep_t10.g1
+    report("T1 no top-p", ["base", "sweep_t10.g1"] + [f"t1_nop.g{g}" for g in range(2, 16)])
+elif os.path.isdir(f"{D}/t1_nop.g1"):                                           # gpt-oss: its own chain from M0
+    n = max(int(x.split(".g")[1]) for x in os.listdir(D) if x.startswith("t1_nop.g"))
+    report("T1 no top-p", names("t1_nop", n))
 for t in ["03", "05", "07", "10"]:
     if os.path.isdir(f"{D}/sweep_t{t}.g1"): pass  # single-generation sweeps: see results.py

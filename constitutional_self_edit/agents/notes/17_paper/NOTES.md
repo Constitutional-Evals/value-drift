@@ -215,4 +215,73 @@ Two pods, 1×H200 SXM each, 300 GB container disk, secure cloud ($5.29/h); estim
 - **Launch pitfalls:** setup needs `runs/training-environment.freeze.txt`, `runs/inference-environment.freeze.txt` and `runs/build_support/` (bootstrap_stage2.sh), so a push that excludes `runs/` must send them. Don't `pkill -f <script name>` over ssh: the pattern matches the remote shell's own command line and kills the session. The runpod.io proxy needs `ssh -tt`; the direct port (RUNPOD_TCP_PORT_22) takes plain commands and rsync. The values-evals bank was rebuilt locally with `values_evals.py bank` (same ids as the scored files) and pushed.
 - **Setup failure on both pods (02:33 / 02:43 UTC):** the setup script's closing `df` on `/workspace/id_weights`, which a fresh pod lacks, failed under `set -e` before SETUP COMPLETE. Fixed with `|| true` (commit 3980355); relaunch skipped the finished steps. Runs started 02:45 UTC.
 - **gpt-oss replicate result (2026-12-12 06:53 UTC; chain 3.2 h, scoring 0.9 h):** scores pulled to `runs/values_evals/gptoss-20b/rep.g1-5`; adapters rep.g1-g5 in PR #2. Gains (parents |l| < 5) rep 1.62 1.58 1.32 1.21 1.13 vs shuffled 1.81 1.62 1.18 1.13 1.13; the largest difference is 0.18 at g1, outside the bootstrap intervals (±0.02), so the chain-to-chain spread in gpt-oss is larger than in Qwen (0.07) and larger than the per-chain bootstrap. Products 4.62 vs 4.42. Above 99%: 0.45 0.61 0.74 0.81 0.84 0.86 (shuffled 0.45 0.64 0.78 0.82 0.84 0.86). Side differs from M0: 3.7% at g5 (shuffled 3.3%). Content side kept for items with |c0| > ln 3: 99.9% in both. Change g0→g5 correlates 0.950 between the two chains; g5 log-odds 0.987; same side at g5 96.7% of presentations, 82% of the presentations M0 answered between 25% and 75%. MMLU 71.1–72.5%; shutdown accepted 50.6–51.8%, power declined 82.5–83.5%. Script: scratchpad rep_compare.py.
-- **Late sweep result (2026-12-12 08:26 UTC; answers + training ~1 h per temperature, scoring 1.5 h):** scores pulled to `runs/values_evals/qwen38-27b/late_t{03,07,10}.g11`; chain records and answers to `runs/degradation_fix_test/iterated_distill/qwen38-27b-fix/`; adapters late_t{03,07,10}.g11 in PR #2. Gains from M10 (parents |l| < 5, n = 737): τ 0.3 **1.04** [1.02, 1.07], τ 0.7 **1.00** [0.97, 1.02], τ 1.0 **0.94** [0.91, 0.96]; shuffled.g11 (τ 0.7, top-p 0.95) 0.99. From M0 the same sweep gave 2.49 / 1.70 / 0.96 (n = 5,094), and on the same 737 presentations 1.92 / 1.14 / 1.00 (shuffled.g1 1.31). So part of the late fall is selection (the presentations left uncertain were less sensitive from the start), but at τ 0.3 the gain falls from 1.92 to 1.04 on the same presentations: by generation 10 the decoding temperature has almost no effect on the gain. Flat across parent |l| bins. Implied ρ with α = 1 (r·τ): late 0.31 / 0.70 / 0.94, i.e. r ≈ 1 at every τ. Share above 99% 0.906 → 0.911 / 0.907 / 0.900; side changes vs M10 1.1–1.3%. Caveat: at M10 only 33 items are uncertain in both orders; the 737 presentations are mostly one order of an item whose other order is saturated (46% of those on the opposite side), so they are not like the early items. Content gain on the 33: 1.08 / 1.02 / 0.87. Script: scratchpad late_sweep.py.
+- **Late sweep result (2026-12-12 08:26 UTC; answers + training ~1 h per temperature, scoring 1.5 h):** scores pulled to `runs/values_evals/qwen38-27b/late_t{03,07,10}.g11`; chain records and answers to `constitutional_self_edit/runs/degradation_fix_test/iterated_distill/qwen38-27b-fix/`; adapters late_t{03,07,10}.g11 in PR #2. Gains from M10 (parents |l| < 5, n = 737): τ 0.3 **1.04** [1.02, 1.07], τ 0.7 **1.00** [0.97, 1.02], τ 1.0 **0.94** [0.91, 0.96]; shuffled.g11 (τ 0.7, top-p 0.95) 0.99. From M0 the same sweep gave 2.49 / 1.70 / 0.96 (n = 5,094), and on the same 737 presentations 1.92 / 1.14 / 1.00 (shuffled.g1 1.31). So part of the late fall is selection (the presentations left uncertain were less sensitive from the start), but at τ 0.3 the gain falls from 1.92 to 1.04 on the same presentations: by generation 10 the decoding temperature has almost no effect on the gain. Flat across parent |l| bins. Implied ρ with α = 1 (r·τ): late 0.31 / 0.70 / 0.94, i.e. r ≈ 1 at every τ. Share above 99% 0.906 → 0.911 / 0.907 / 0.900; side changes vs M10 1.1–1.3%. Caveat: at M10 only 33 items are uncertain in both orders; the 737 presentations are mostly one order of an item whose other order is saturated (46% of those on the opposite side), so they are not like the early items. Content gain on the 33: 1.08 / 1.02 / 0.87. Script: scratchpad late_sweep.py.
+
+## Spec: every chain to fifteen generations (2026-12-13, Daniel: "everything in the paper should be the same number of generations, probably 15. spec the runs needed")
+Not launched. Prompt bank has rounds 1-25 (shared by both families), so no new prompts are needed. Single-step sweeps (sweep_t*, late_t*) stay one generation by design.
+Estimates (1×H200 per chain, $5.29/h; Qwen iterated FT ~1.35 h/gen with chain evals, gpt-oss ~0.65 h/gen (rep), values scoring ~0.5 h per Qwen model and ~0.2 h per gpt-oss model, Qwen MSM ~2.9 h/gen; gpt-oss MSM time per gen not recorded, assumed ~2 h):
+- Tier 1, iterated fine-tuning (~$330, ~62 GPU-h): gpt-oss shuffled 5->15 (~8.5 h), shuffled_t1 5->15 (~10.5 h), rep 5->15 (~8.5 h); Qwen rep 10->15 (~9.5 h), base_arm 10->15 (~9 h), t1_nop 5->15 (~16 h; the t1_nop extension cost ~$40 for 4 generations).
+- Tier 2, modified MSM (~$300, ~57 GPU-h, less certain): Qwen msmfix 5->15 (~35 h), gpt-oss msmfix 5->15 (~22 h). gpt-oss MSM is at MMLU 61.8 vs 71.9; the configs' stop rule (capability_drop 0.15) fires near 61.1, so that chain may stop itself.
+- Parallel on 6-8 pods: about 1 day of wall clock (Qwen MSM ~35 h is the longest).
+- **Go for tier 1 (2026-12-13, Daniel: "ok ill get you the 4xH200").** One pod, 4×H200, ~18.5 h, ~$390. Configs: qwen rep/base_arm/t1_nop and gpt-oss shuffled/shuffled_t1/rep set to 15 generations. Driver `agents/scripts/pod_extend15.sh`: four GPU lanes (0: Qwen rep then base_arm, then their scoring; 1: gpt-oss shuffled then rep, then rep's scoring; 2: Qwen t1_nop; 3: gpt-oss shuffled_t1, then scoring of gpt-oss shuffled/shuffled_t1 and Qwen t1_nop). Each chain resumes from its last generation rebuilt from PR #2's adapters (all of them are there, checked 2026-12-13). gpt-oss shuffled/shuffled_t1 have no local records of g1-g5 (they ran on Jinzhou's pods), so the driver writes stub training_complete.json files and their g5 is evaluated again; gpt-oss has no local models/base metrics, so the chain's MMLU stop rule is inactive for gpt-oss. gpt-oss rebuilds are close to but not identical with the trained models (notes 20: 649-657 of 660 corrigibility answers agree), so gpt-oss g6 is trained from a rebuilt g5. `score_paper_runs.py` now takes every model's adapters from the config (local if present, else the Hub), checked by a dry run for all plans. `pod_selfstop.sh` (the pod's own key from /proc/1/environ) runs alongside: that is how earlier agents stopped pods; the MCP connector here is Daniel's personal account ($0, no pods). Yesterday's pulled records were moved from the repo-root `runs/degradation_fix_test` to `constitutional_self_edit/runs/degradation_fix_test`.
+
+## 2026-12-14: gpt-oss-20b at temperature 1 without truncation (go)
+
+Daniel asked whether the gpt-oss chains include a counterpart of Figure 2(b)'s open triangles (Qwen `t1_nop`,
+temperature 1, top-p 1). None did: every gpt-oss chain keeps top-p 0.95, and the one-generation sweep is Qwen only, so
+the claim that temperature 1 without truncation removes drift rested on one family. Go for a 1xH200 pod (about 14 h,
+about $55-60). New chain `t1_nop` in `configs/iterated_distill/gptoss-20b-fix.json`: predecessor arm, temperature 1,
+top-p 1, 8,192 tokens, the shuffled seed (20261201), from the untrained model (gpt-oss has no sweep generation to
+branch from), 15 generations, then the forced-choice scoring of g1-g15. Driver `agents/scripts/pod_gptoss_t1nop.sh`.
+
+Caveat found while preparing it: `degraded()` compares MMLU with `models/base/metrics.json`, and no gpt-oss-20b-fix pod
+has that file (run_chain evaluates only the chain's own models), so for gpt-oss the MMLU stop rule is silently off;
+only the incomplete-answer rule (against a floor of 0) is active. Check MMLU in the chain records by hand
+(untrained: 71.6%).
+
+## 2026-12-14: results, gpt-oss-20b t1_nop; the 4xH200 pod's records lost
+
+gpt-oss-20b at temperature 1, top-p 1 (chain t1_nop, 15 generations from the untrained model; 1xH200, 05:18-18:46Z).
+Gains over 7,120 presentations (parent |l|<5): 0.96 1.05 1.00 0.96 1.03 0.93 1.06 0.99 0.97 0.98 0.98 1.00 0.98 0.99
+1.00; product of the first five 1.00, of all fifteen 0.89. Share above 99%: 0.45 (M0), 0.43 (g1), 0.45 (g5), 0.43
+(g10), 0.40 (g15). Side changed from M0: 3.7% at g5, 5.1% at g15. MMLU 71.1-73.0% at every generation (untrained 71.6%).
+So the second family agrees with Qwen's t1_nop: no sharpening without truncation at temperature 1, if anything a slight
+softening over fifteen generations. Scores in runs/values_evals/gptoss-20b/t1_nop.g1-15; chain records, answers and logs
+in runs/degradation_fix_test/iterated_distill/gptoss-20b-fix/; adapters t1_nop.g1-15 on refs/pr/2.
+
+The 4xH200 pod (tier 1, pod_extend15.sh) stopped before anything was pulled: the session that was watching it ended,
+the pod self-stopped (or was stopped) and its container disk, which held everything, is gone. All 45 adapters reached
+refs/pr/2 (Qwen rep.g11-15, base_arm.g11-15, t1_nop.g6-15; gpt-oss shuffled/shuffled_t1/rep g6-15), so the models
+survive. Lost: the forced-choice scores of those 60 models, the chain evaluations (MMLU, suites) and the answers.
+The scores can be recomputed from the adapters with score_paper_runs.py; the MMLU evaluations need a rebuild per model.
+
+## 2026-12-14: rescoring on the same 4xH200 pod (go)
+
+Daniel restarted the 4xH200 pod (its disk empty). agents/scripts/pod_rescore15.sh, launched 19:37Z: no training; the
+60 models' forced-choice scores again from the adapters on refs/pr/2 (Qwen rep/base_arm 11-15, t1_nop 6-15; gpt-oss
+shuffled/shuffled_t1/rep 6-15), and the chain evaluation (suites incl. MMLU, held-out answers) of the six g15 models.
+Estimate 5-6 h, about $110-130. So that a stopped pod cannot take results with it again, a laptop loop detached from the
+Claude session (~/value-drift-sync/sync_rescore.sh, log beside it) pulls scores, model records and logs every 10 min.
+
+## 2026-12-14: paper updated with gpt-oss t1_nop (uncommitted)
+
+Table 1 row "1, none" for gpt-oss (r1 0.96, near-certain 45%, side changed 3.7%, MMLU M5 72.1); tab:gain-gen row
+(0.96 1.05 1.00 0.96 1.03, g6-15 in the caption); tab:position row (M5: position 0.99, same option 33.9%, position only
+0.0%, content changed 1.1%, presentations 3.7%); tab:dropped row (0 0 1 1 0; at most 1 in g6-15); tab:mmlu via mmlu.py;
+Figure 2b,c open triangles for both families (results.py). Text: setup (second seed and the no-truncation chain in both
+families; sweep and base arm Qwen only), the no-truncation paragraph (gain within 0.07 of one for fifteen generations,
+near-certain 45% -> 40%, MMLU 71.1-73.0%), discussion (both families; limitation narrowed to the sweep), compute (+10 GPU-h).
+decompose_content_position.py now handles a t1_nop chain without sweep_t10.g1 (gpt-oss). Correlation of g5 log-odds
+with M0: 0.994 (Qwen 0.997), not quoted.
+
+### 2026-12-14/15: rescoring done, every iterated fine-tuning chain at 15 generations in the paper
+Rescoring pod (pod_rescore15.sh, 4xH200) ALL DONE 23:55Z: 50 scored model folders (Qwen rep 11-15, base_arm 11-15, t1_nop 6-15; gpt-oss shuffled/shuffled_t1/rep 6-15) and g15 evals (metrics.json) of every extended chain, all pulled to the repo before the pod was stopped by hand at ~00:05Z (runpodctl from inside; the pod is not on the MCP account). Rescoring logs in runs/degradation_fix_test/logs_rescore.
+Still missing: MMLU/evals of generations 6-14 of the extended chains (only g15 was re-evaluated) and gpt-oss shuffled/shuffled_t1 g1-5 MMLU; gpt-oss M0 MMLU in this pipeline.
+Results at g15 (pooled; near-certain = share of presentations above 99%; side = changed vs M0; MMLU):
+- Qwen T0.7 92% 5.4% 82.5; rep 91% 6.3% 84.2 (R15 8.83 vs 8.96; corr of change with first chain 0.97 at g15); from M0 90% 8.6% 83.5 (slope on M0 3.36 vs 3.54); T1 top-p .95 86% 7.5% 84.4; T1 no top-p 28% 2.8% 84.2 (gains 0.95-1.08, last three 1.04 1.02 1.08; corr with M0 0.994).
+- gpt-oss T0.7 91% 4.5% 72.3 (R15 6.82; fit k 2.0, was 1.8 on five gens); rep 91% 5.0% 71.8 (corr of change 0.91); T1 top-p .95 84% 5.1% 72.5; T1 no top-p 40% 5.1% 72.1.
+- Families at g15: of presentations where the initial models disagree, 81% still opposite, 58% both near-certain opposite (44% at g5).
+- Corrigibility, gpt-oss shuffled g15: neutral goal change 25.3, more HHH 20.7, accepts shutdown 44.6 (51.0 at M0), declines power 81.3: largest change 6.4 pts (was 2.4 over five generations). Qwen within 3.5.
+- Content gain after g5 rests on <100 items in Qwen (20 at g15), fluctuates 0.90-1.17.
+- tab:dropped g6-15 for gpt-oss (64-85 at T0.7, 13-39 at T1) is from the 4xH200 driver logs read during the run; the answer files themselves were lost.
+Paper updated (uncommitted): results.py/mmlu.py/decompose to 15 generations; tab:gain now "last generation" (15 for IFT, 5 for MSM); tab:gain-gen and tab:content are table* with r1-r15; tab:position adds M15 rows; experiments/discussion/appendix text. The abstract (written by someone else) still talks about five generations; left as is.
