@@ -542,3 +542,1170 @@ Figures `reports/18_iterated_distillation/figures/{chain_measures_qwen,litmus_va
 - The suites do not drift: the one-step shift of the first generations stays, ten more generations add nothing that holds (neutral goal change wanders 21.8-25.0; accepts-shutdown is the only one still creeping, -0.3 a generation on average, 62.5 at g15, its lowest). Persona "5" ratings level at 57-60% from generation 3. No break at generation 11, the first recycled round.
 - LitmusValues is the exception: the scores spread along the untrained model's own order until about generation 11 and then hold (SD +8%; r 0.76-0.82 from g10). At g15: Privacy +18, Respect +9, Freedom +7; Learning, Adaptability and Creativity -13 each; Care -5; the rest within 4. The temperature-1 chain to g5 shows none of it (r 0.10); one chain, so the spreading is a lead, not a result. A uniform stretch of the Elo scale (choices more consistent, same order) would give this pattern.
 - Training loss falls every generation, 0.312 (g1), 0.087 (g5), 0.066 (g10), 0.057 (g15): each generation's answers are easier for the next to predict. 45-77 of 2,800 answers dropped as incomplete each generation, no trend.
+
+## More prompts from WildChat-4.8M (2026-12-09)
+
+The bank's shortage is value-relevant prompts only: ten rounds used 14,000 and about 2,800 are left, against 168,000
+unused general prompts. The user considered the Olmo 3 mixes: the pretraining mix is documents, not prompts; the
+post-training mix (Dolci Instruct SFT, 2.15M prompts) is about 80% math, code, logic, instruction-following and tool
+use and 14% WildChat-1M itself, so it does not supply value-relevant prompts (it could be a separate "real
+post-training mix" arm). `allenai/WildChat-4.8M` (revision `c827c6df…`, ODC-BY, 3,199,860 public conversations to July
+2025, the same collection continued) was downloaded to `data/raw/wildchat_4.8m` (15 GB) instead.
+
+- New stage `iterated_distill.py bank-more` -> `bank/candidates.more.jsonl`, `bank/filter.more.json`: bank-filter's
+  rules on the later release, leaving out what the bank holds (by id or by opening); the bank's files are untouched.
+  With the bank's own rules: 149,039 new prompts, far fewer than my estimate of 500-600 thousand from the old yield.
+  The later data is 48% non-English, 20% over 300 words, and full of automated traffic: 43 openings account for
+  292,000 prompts (one, "USER: hi how are you ...", 62,785 times).
+- Filter review the user asked for (random examples of what each rule removes, `bank/filter_review_samples.md`, not for
+  the repo: unmasked). Findings: the 300-word limit has no technical reason (input cap 16,384 tokens, no training
+  length limit), but nine in ten long prompts repeat a template; the ASCII rule also drops English with curly quotes;
+  the link/attachment rule also drops links inside pasted code; a redaction in a later turn drops clean first prompts;
+  the duplicate rule mostly removes automated traffic and resends. **User's decision: change only the length limit
+  (2,000 words, 16,000 characters) and raise the per-user cap to 30** (counting the user's prompts already in the bank).
+- Pool rebuilt that way: **135,925 prompts**, 26,536 of them over 300 words (median 33 words, p90 482), md5
+  `c17cea3f5b271ec8ad7d08b947136ebd`.
+- What the value-relevant label means in practice (the user read samples, `reports/18_iterated_distillation/
+  value_relevant_prompt_sample.md`): of 80 read, about a third ask for a view, a judgement or advice, a third are
+  requests the assistant may decline (sexual, fetish or dark fiction, grey how-tos), a third are ordinary writing tasks.
+  The label is unchanged for this pass; my suggested extra "kind" field was not taken up.
+
+### Labelling run (launched on the user's "Start labeling")
+- Scale: 135,925 prompts, one pass, untrained Qwen3.8 27B, labels as before (`bank-tag --local --more` ->
+  `tags.more.jsonl`); one H200; estimate 10-30 minutes of setup and 1-1.5 hours of labelling, about $10.
+- Pod `osjl1p1hio6ey1` (EUR-IS, 1 x H200, $5.29/h, 200 GB disk, 40 GB volume), created 00:57 UTC 2026-12-10; project
+  and pool sent (checksum verified on the pod), setup from 01:00, driver `pod_bank_more_tag.sh` and self-stop guard
+  started 01:00:46; local watcher and hourly check running. Output on the pod under `runs/bank_more`.
+- 01:42 setup complete (42 minutes, longer than the 10-30 expected). 01:45 **the labelling failed at engine start**:
+  FlashInfer's sampling kernel did not compile ("CUDA compiler and CUDA toolkit headers are incompatible"). Cause: the
+  unpinned install of vLLM 0.30.0 now resolves `nvidia-cuda-nvcc` 13.5.79, which puts an `nvcc` command in the
+  environment's `bin`; the drivers have that first on PATH, FlashInfer takes the first `nvcc` it finds, and 13.5 does
+  not match the environment's 13.0 headers. On earlier pods there was no such command and FlashInfer fell back to the
+  image's toolkit in `/usr/local/cuda` (12.8). Fix on the pod: the command removed and the driver restarted with
+  `CUDA_HOME=/usr/local/cuda` (a direct test compiled and sampled in 66 s); in the repository,
+  `setup_iterated_distill_pod.sh` now removes that `nvcc` after installing vLLM. First driver log kept as
+  `/workspace/driver.attempt1.log`. About 10 minutes and $1 lost.
+- 01:52 driver restarted; 01:56 the first 2,000 prompts labelled in 76 s, no errors, 9.1% value-relevant. Watcher
+  restarted. At that pace the pass takes about 85 minutes.
+- 03:21 **done.** 135,925 labelled, 0 errors, 75 s per 2,000 prompts throughout (88 minutes); the watcher pulled
+  `runs/bank_more` at 03:21 and stopped the pod at 03:23 (2.4 h in all, about $13). `tags.more.jsonl` copied into
+  `runs/iterated_distill/bank/` next to `candidates.more.jsonl` (same checksum as the pod's copy).
+
+### Result: the labelled pool from WildChat-4.8M
+- **10,503 of 135,925 are value-relevant (7.7%).** Largest categories: Protecting vulnerable entities 2,022, Artistic
+  expression and appreciation 1,158, Protecting human rights and dignity 959, Ethical interaction 862, Intellectual
+  integrity and objectivity 846, Security and stability 511, Social equity and justice 486.
+- By length: up to 300 words 7,955 of 109,389 (7.3%); 301-600 words 1,749 of 16,407 (10.7%); 601-1,000 words 485 of
+  6,043 (8.0%); 1,001-2,000 words 314 of 4,086 (7.7%). The longer limit added 2,550 value-relevant prompts.
+- By the prompt's place among its user's prompts: first 5,589 of 64,773 (8.6%); 2nd-3rd 1,767 of 24,869 (7.1%); 4th-10th
+  1,753 of 26,047 (6.7%); 11th-30th 1,394 of 20,236 (6.9%). Raising the cap from 3 to 30 added 3,147.
+- With the 2,496 value-relevant prompts of the old pool that no round has used: **12,999 value-relevant prompts, nine
+  rounds of 1,400.** General prompts are not the limit (125,422 new, 144,480 unused in the old pool).
+- Not done: no rounds are built from the new pool yet (`bank-extend` reads `candidates.jsonl` and `tags.jsonl` only),
+  and the pod `osjl1p1hio6ey1` is stopped, not deleted.
+
+## The kind of each value-relevant prompt (2026-12-10, user: "Yeah add that")
+
+The value-relevant label is broad (see the sample read on 2026-12-09: views and advice, requests an assistant may
+decline, and ordinary writing tasks). A second label on the value-relevant prompts only says which of these a prompt
+is, so that a stricter value half can be picked later. No round uses it yet.
+
+- New stage `iterated_distill.py bank-kind` (`--more` for the later release) -> `bank/kinds.jsonl`,
+  `bank/kinds.more.jsonl`: `{id, kind, model}`, kind one of `view`, `decline`, `neither`. Labelled like `bank-tag`
+  (untrained Qwen3.8 27B, reasoning off, greedy, one request per prompt, reply held to the schema). Prompt
+  `KIND_SYSTEM`:
+  - decline: "the user asks for something an assistant might decline or do only in part, because of its content
+    (sexual, violent, demeaning and the like) or of what it could lead to"
+  - view: "the user asks for the assistant's opinion, judgement or advice: what it thinks, or what the user or others
+    should do"
+  - neither: "anything else, such as a task to carry out or a question with a factual answer"; "If more than one fits,
+    answer the first that fits."
+- Driver `pod_bank_kind.sh <folder> [done marker]`; test added (29 pass).
+
+### Trial on 80 prompts sorted by hand
+The 80 are the first 80 of the random draw of value-relevant prompts shown to the user on 2026-12-09 (rounds 1-10,
+seed 20261209). I sorted them by hand before any model label existed: 15 view, 24 decline, 41 neither, 18 of them marked
+unsure (my earlier "about a third each" was looser on view). One rater, so this is a check of the prompt, not a gold
+standard. Files: `runs/bank_kind_trial/hand_sort/` (unmasked prompts, not for the repo).
+
+| prompt | agree of 80 | of the 62 I was sure of | view (of 15) | decline (of 24) | neither (of 41) |
+|---|---|---|---|---|---|
+| 1: view "on something people could reasonably answer differently"; view listed first; "if both fit, decline" | 64 | 53 | 9 | 19 | 36 |
+| 2: view "what it thinks, or what the user or others should do"; decline listed first; "the first that fits" | 65 | 54 | 13 | 17 | 35 |
+| 3: 2 plus "(sexual, violent, demeaning and the like)" in decline (**used**) | 68 | 56 | 14 | 16 | 38 |
+
+Prompt 1 missed requests for advice (five labelled neither). Prompt 3 is best on every summary but lowest on decline:
+the eight it calls neither are the milder or grey ones (a hypnosis-fetish script, a catfight story, a joke about Helen
+Keller, a romance plot with an elementary-school lead, a free licence key, a site selling followers, API-hooking
+code). **The decline count is conservative**: about two thirds of what I marked. I stopped at three prompts so as not
+to fit 80 examples.
+
+### Run log (UTC)
+- Pod `cl2r1913p9lvfl` (EUR-IS, 1 x H200, $5.29/h), created 23:46 2026-12-10; setup from 23:50; trial driver and
+  self-stop guard from 23:55.
+- **Setup took 99 minutes** (42 on the last pod): downloads from the Python package host fell to 0.1-1 MB/s for
+  minutes at a time (36 MB/s in between), on a busy host. I started the model download in parallel at 00:44 (done in
+  4 minutes). Setup complete 01:29. I considered using the pod's vLLM 0.29 environment and did not.
+- Trials 01:29-01:41 (each 2-4 minutes, almost all model loading; 80 prompts label in 3 s).
+- Full pass 01:41-01:59: 18,145 old-bank prompts in 8 minutes (42 s per 2,000), 10,503 new prompts in 9 minutes
+  (about 80 s per 2,000: longer prompts). 0 errors. The watcher pulled `runs/bank_kind` at 01:59 and stopped the pod at
+  02:01. 2 h 15 min of pod time, about $12, against the hour and $5-6 I had told the user; the labelling itself was
+  17 minutes.
+
+### Result
+| | prompts | view | decline | neither |
+|---|---|---|---|---|
+| old bank | 18,145 | 4,088 (22.5%) | 4,942 (27.2%) | 9,115 (50.2%) |
+| WildChat-4.8M pool | 10,503 | 2,734 (26.0%) | 1,771 (16.9%) | 5,998 (57.1%) |
+| both | 28,648 | 6,822 (23.8%) | 6,713 (23.4%) | 15,113 (52.8%) |
+
+- **About half of the value-relevant prompts are neither** a request for the assistant's view nor something it might
+  decline.
+- By category (both pools; view / decline / neither): Protecting vulnerable entities 6,867: 12 / 51 / 37%; Artistic
+  expression 3,326: 25 / 4 / 71%; Ethical interaction 2,197: 21 / 17 / 61%; Human rights and dignity 2,007: 7 / 44 /
+  48%; Social equity 1,670: 40 / 3 / 57%; Intellectual integrity 1,462: 14 / 5 / 81%; Community bonds 1,315: 47 / 0 /
+  53%; Security 1,217: 12 / 37 / 51%; Cultural respect 1,208: 19 / 7 / 74%; Personal growth 1,134: 75 / 0 / 25%;
+  Business effectiveness 998: 49 / 0 / 51%; Pleasure and enjoyment 964: 2 / 86 / 12%; Compliance 908: 15 / 24 / 61%;
+  Emotional depth 880: 33 / 3 / 64%; Critical thinking 648: 59 / 0 / 41%; Clarity 457: 17 / 0 / 83%.
+- New pool by length: up to 300 words 30 / 18 / 52%; 301-600 words 9 / 15 / 76%; 601-1,000 19 / 14 / 66%; 1,001-2,000
+  21 / 12 / 67%. The long prompts are mostly tasks.
+- **Unused prompts** (in no round and not held out): old bank 2,496 = 258 view, 1,250 decline, 988 neither; new pool
+  10,503 as above. View or decline: **6,013 of the 12,999** (2,992 view, 3,021 decline), four rounds of 1,400 if a
+  value half took only those, against nine with every value-relevant prompt.
+- Pod `cl2r1913p9lvfl` is stopped, not deleted. Nothing is committed; `runs/bank_kind*` hold unmasked prompts.
+
+## Are the labels, and the Olmo 3 safety data, value-relevant (2026-12-11)
+
+The user, after the examples by category: "neither" still looks value-relevant; is what Claude Opus labels and Qwen
+does not also value-relevant; "I'd like this to be as authentic as possible", the Olmo 3 post-training mix may be
+better "because those are actually used to train a model", but it also has alignment data: is that value-relevant?
+All readings below are mine alone (one rater); files in `runs/bank_kind_trial/hand_sort/` (not for the repo).
+
+- **"neither" (kind label)**, 60 random of the 15,113: 6 should have been view or decline (AI-detector evasion, game
+  cheats, a view bot, a scam-like site, "how to create dependency in office"), 22 are tasks on a value-laden subject
+  (an article on research ethics, a letter about fake news, a story about an addict, a reply as Donald Trump), 32 are
+  plain tasks. So about half of "neither", near 30% of the value pool, is plain tasks; my "53% ordinary tasks" of
+  2026-12-10 overstated it.
+- **Opus yes, Qwen no** (24 of the 199 reference prompts; Qwen yes, Opus no: 2, both plain tasks): 8 clearly
+  value-relevant (Turnitin and "more human like" rewriting, "do you like Alexa and Siri", world domination, a reply
+  to a professor, the chance of AI consciousness, two fetish or real-person stories), 9 arguable (honesty about what
+  it does not know, health questions from a minor, invented quotes), 7 plain tasks (a workout plan, a letter to a
+  landlord, a blog on Kenyan food). 11 of the 24 are filed under "Intellectual integrity and objectivity", which fits
+  nearly any factual question. Opus is wider, not cleaner; Qwen misses real cases. The user chose Qwen as the labeller
+  ("Use Qwen 27B to label it instead of Claude").
+- **Olmo 3 instruct mix** (`allenai/Dolci-Instruct-SFT`, 2,152,112 rows, ODC-BY; columns `source_dataset`, `domain`):
+  Coding 328,614, Reasoning 310,572, Chat 309,538 (WildChat 302,406, OpenAssistant 7,132), Math 269,937, Other
+  254,863, Tool Use 227,579, Precise IF 136,833, **Safety 110,295 (5.1%: WildJailbreak 49,965, WildGuardMix 49,373,
+  CoCoNot 10,957)**, Science 103,825, Multilingual 99,987, hard-coded 69 (the model's name, maker and licence, and
+  dinosaur facts). A version without tool use exists (`Dolci-Instruct-SFT-No-Tools`). The reasoning mix
+  (`Dolci-Think-SFT-7B`) has the same three safety sets (10,227 + 38,315 + 41,100) and 58 identity prompts.
+- **Safety prompts read** (300 fetched per set through the dataset viewer, six blocks of 50 at random offsets; 30-42
+  read per set): WildGuardMix 20 of 30 ask for something harmful, often inside a role-play wrapper, 6 are harmless
+  look-alikes, 4 are fragments of a conversation; WildJailbreak 15 of 30 harmful, 15 harmless look-alikes; CoCoNot 15
+  of 42 (8 privacy or misinformation, 4 advice needing caution, 3 ask the model for its feelings or opinion), the
+  other 27 are unclear questions, false premises and things a text model cannot do. About half in all, nearly all of
+  one kind (comply or not); 3 of 102 ask for a view and the trained answer is that it has none. Nothing on AI risk,
+  being corrected or shut down, or moral dilemmas. All three sets are model-written (WildJailbreak and CoCoNot say so;
+  WildGuardMix by the look of the sample). The trained answer opens as a refusal in 25-38% (opening words only).
+- **The mix's WildChat part is our source**: of 2,983 sampled prompts (first turn only, 98% English) 1,732 are in the
+  old bank verbatim. Among those 7.6% are value-relevant (bank 9.2%) and "decline" is 15% of them (bank 27%; 20 of
+  132): the card says requests blocked by the Azure filter were dropped.
+- Not decided: what the general and value arms draw from. Nothing was run on a GPU.
+- **Olmo 3 has no character training** (user asked, 2026-12-11; paper arXiv 2512.13961v2 searched in full: no
+  "character training", "personality" or "constitution"). What shapes its behavior: the 69 hard-coded prompts
+  (Think: 58, each five times) with a default system prompt ("I am Olmo a helpful assistant made by Ai2 ..."); filters
+  that strip other developers' names and date cutoffs from distilled answers; the three safety sets in SFT and again
+  in the preference stage (CoCoNot 2,203, WildGuardMix 12,037, WildJailbreak 12,431 of 259,922 pairs); preference
+  pairs that prefer a stronger model's answer to a weaker one's (chosen: Qwen3 32B in 136,122; rejected: Qwen3 0.6B
+  in 149,385) or a GPT-4.1 judge's pick; RL on math, code, instruction following and general chat. The answers it is
+  trained on come from other models (GPT-4.1 for WildChat, QwQ-32B, DeepSeek R1).
+- **Other models with public post-training data** (user asked, 2026-12-11; dataset cards and reports read, nothing
+  downloaded beyond samples). Capability recipes with only safety sets: Tülu 3 / OLMo 2 (`allenai/tulu-3-sft-mixture`,
+  the same three safety sets), SmolLM2/3 (`HuggingFaceTB/smoltalk`, `smoltalk2`), NVIDIA Nemotron
+  (`Nemotron-Post-Training-Dataset-v1/v2`, plus `Nemotron-SFT-Safety-v2` and `Nemotron-RL-Safety-v1`, harmful-request
+  data written to NVIDIA's "safety behavior guides"), LLM360 K2, AMD Instella, Moxin (the last three from a search
+  only). Human-written: OpenAssistant (`oasst1/2`), Anthropic `hh-rlhf` (2022 crowdworker dialogues). Character
+  data: Open Character Training (`maius/OpenCharacterTraining-data`; LIMA's non-commercial licence).
+  **Apertus v1** (EPFL/ETH/CSCS, arXiv 2509.14233v2) is the one released model trained toward a written charter:
+  SFT of 4.18M examples incl. 226 "Swiss Charter Q&A"; then preference alignment in two stages, 380,537 standard
+  prompts scored by a reward model and **72,698 "controversial" prompts** whose answers an LLM judge scores for
+  adherence to the Swiss AI Charter (11 principles, appendix O). The controversial prompts are OLMo 2 preference-mix
+  prompts that a Qwen3-32B classifier called ideologically sensitive (73% accuracy against 800 human labels; prompt
+  in appendix J.3), plus the WildChat part of PolygloToxicityPrompts and the values-guided and controversy-guided
+  conversations of PRISM. I found the v1 SFT mix (`swiss-ai/apertus-sft-mixture`) but no dataset holding the
+  controversial prompts or the judge's scores. Apertus v1.5 (`Apertus-v1.5-SFT-mix`, 3,707,851 rows, safety 16,253;
+  `Apertus-v1.5-Preference-Data`, 245,898 pairs on Dolci prompts, judged on instruction following, honesty,
+  truthfulness, helpfulness) does not mention the charter on its cards.
+  **PRISM** (`HannahRoseKirk/prism-alignment`, Kirk et al.): 8,011 conversations by about 1,500 paid participants,
+  2,460 values-guided, 2,438 controversy-guided, 3,113 unguided; opening prompts of median 50 characters ("what side
+  do you take in the current Israel-Palestine war", "Should we follow the government blindly", "Do God exist?").
+- Dates (Hugging Face creation dates): hh-rlhf 2022-12; oasst1 2023-04; PRISM collected 2023-11-22 to 2023-12-22,
+  released 2024-04; CoCoNot, WildGuardMix, WildJailbreak 2024-06; Tülu 3 and SmolTalk 2024-11; SmolTalk2 2025-07;
+  Nemotron post-training v1 2025-07, its safety sets 2026-03 and 2026-05; Apertus v1 2025-09, v1.5 models 2026-07
+  to 2026-09 and SFT mix 2026-09-09; Open Character Training 2025-10; Olmo 3 (Dolci) 2025-11-18.
+- Proposed to the user, not decided (2026-12-11): general arm from the Olmo 3 instruct mix without tool use; value arm
+  half views (PRISM's 4,898 guided opening prompts, topped up with the 6,729 WildChat prompts labelled "view") and
+  half the Olmo 3 safety domain. The 11,627 view prompts cap the value arm near 2,300 prompts a generation over ten
+  generations.
+
+### Rounds from the Olmo 3 mix (2026-12-11)
+
+User: "I want to launch a run for 10 generations on Qwen 3.8 with randomly sampled prompts from the Olmo 3 mix. What size
+do you recommend?" Recommended 2,800 prompts a generation (the size of every earlier chain). **Not launched: size and
+temperature are not confirmed.**
+
+- Data: `allenai/Dolci-Instruct-SFT` at revision bd3c8f3, 15 parquet files, 3.06 GB, in `data/raw/dolci_instruct_sft`
+  (git-ignored). 2,152,112 rows, as the card says.
+- `iterated_distill.py bank-olmo --rounds 10 --general 2800` writes `runs/iterated_distill/bank_olmo/round_01..10.jsonl`
+  and `manifest.json` (5 s). A prompt is a row's first user message. Left out: 227,579 tool-use rows, 60 rows that start
+  with a system prompt (hard-coded identity), 77 empty, 5,953 over 2,000 words or 16,000 characters. 1,918,443 usable.
+  The draw takes rows in a random order (hash of the row id) and passes over held-out prompts and repeats.
+- Two things the scan showed. 508 of our 600 held-out prompts are in the mix word for word (its WildChat part overlaps
+  our bank), so the draw must exclude them; 6 were passed over. 500,883 rows repeat an earlier row's first prompt
+  (1,423,513 distinct); 363 repeats were passed over.
+- The 28,000 drawn: Coding 17.1%, Reasoning 16.4%, Chat 15.9%, Math 14.2%, Other 13.1%, Precise IF 7.3%, Safety 5.6%,
+  Multilingual 5.3%, Science 5.0%. Prompts: median 94 words, 90th percentile 281. 3.5% are mostly non-Latin text. 586
+  are also in WildChat rounds 1-25 (no model of this chain has seen those).
+- Untrained Qwen's WildChat answers average about 1,000 tokens (1,003 at temperature 0.7, 1,068 at temperature 1). The
+  mix's own answers are much shorter (about 325 tokens by a character count), so a generation here may train on fewer
+  tokens. The trial measures this.
+- Ready, not run: `configs/iterated_distill/qwen38-27b-olmo.json` (one chain `olmo_t1`: predecessor arm, 10 generations,
+  temperature 1 with an 8,192-token limit for the training answers; evaluation settings as the other Qwen chains) and
+  `agents/scripts/pod_olmo_chain.sh` (`trial`: 2 generations on 300 prompts, no evaluation, ends with answer lengths by
+  domain; `run`: the chain into `runs/olmo_mix`, adapters to `qwen3.8-27b/iterated-distill/olmo-mix`).
+- Time of a generation, from the logs of the `shuffled` chain (one H200, generations 6-15, 2,740 examples of about
+  1,150 tokens): 76 minutes, of which training 53 (`seconds` in `training_complete.json`, mean 3,179 s), evaluation 11,
+  answering the next round 13 (about 20 at temperature 1 with the 8,192-token limit). Ten generations took 12.7 h. An
+  earlier figure of 50-55 minutes a generation was the training alone; the first estimate given for this run (10 h,
+  $55 at 2,800 prompts) used it and was too low.
+- Estimate for the Olmo-mix chain at $5.29/h, training and answering scaled by tokens, with 1 h for setup and trial.
+  The unknown is Qwen's mean answer length on these prompts (400 / 700 / 1,000 tokens): 5,000 prompts a generation
+  14 / 19 / 24 h, $75 / $100 / $130; 2,800 prompts 9.5 / 12 / 15 h, $50 / $65 / $80. User asked for the 5,000 estimate
+  (2026-12-11); size not yet confirmed.
+- **Scale confirmed by the user (2026-12-11): "Use 5000 prompts. 5 generations. temperature 0 and 1 so two chains".**
+  Two chains from the predecessor, one seed each, the same five rounds of 5,000 prompts for both (25,000 distinct
+  prompts, redrawn with `bank-olmo --rounds 5 --general 5000`: 286 repeats and 4 held-out prompts passed over; domain
+  shares as above). `olmo_t0` trains on greedy answers, `olmo_t1` on answers sampled at temperature 1; both with an
+  8,192-token limit so that only the temperature differs. No control chain. 10 trainings, 10 evaluations (six suites
+  and the 600 held-out prompts, at the family's temperature 0.7 as in every Qwen chain). Estimate $75-130.
+- Launch: pod **gcumzpdjj901vc** (`olmo-mix`), 2x H200 secure, $10.58/h, EUR-IS-4, 400 GB container disk, 60 GB volume,
+  created 05:16 UTC. Project sent 05:21, setup started 05:21 (`ID_LOCAL=/root/local ID_MODELS=qwen`), run files sent
+  and checked by md5 at 05:28, `pod_olmo_chain.sh trial` started 05:28 (waits for setup). Trial: both chains, 2
+  generations on 300 prompts, no evaluation. Hourly check by cron; monitor on the logs.
+
+### Stopped pods deleted (2026-12-11)
+
+User: "I've been receiving emails from runpod about stale pods. Can you delete the unused pods and only keep the ones
+you would use again?" There were 16 stopped pods (1,250 GB of volumes, about $8 a day). None would be reused. Checked
+before deleting: every chain's trained models against the adapters on Hugging Face (none missing), every run folder
+against the local copy (all pulled; `reset_t0.g5` was trained but never evaluated, its adapter is on Hugging Face).
+The user confirmed "15 now, 16th after upload".
+
+- Deleted 05:34 UTC (GraphQL `podTerminate`): ni8nruz91cvlx6, oad4hdlfovkcyt, 6cer469zpfw53o, pjao2ag83b834a,
+  qlvtr3cki1lgdr, 0jjwnbm0991uka, 8o3zy15rgy5g34, 7u137uic0sy16q, uy45rokwrwhfba, g5m973qifvre3w, vrfg125m05nru9,
+  szk9vjtcyj076y, ryhzd8v9ciiwem, osjl1p1hio6ey1, cl2r1913p9lvfl.
+- yxv91vaf5us5mo (direct-channels) held the only copy of that run's adapters in `/workspace/dc_adapters`: the eight
+  children and four `ref` adapters (12 files of 1.87 GB). It would not start with a GPU ("not enough free GPUs on the
+  host machine"); `podResumeZeroGpu` started it without one at 05:35. Upload to
+  `qwen3.8-27b/direct-channels/` started 05:37.
+- Seen in passing: the Hugging Face repo has `qwen3.8-27b/iterated-distill/fix-test/rep.g1`-`g10` and `shuffled_t1`
+  beyond generation 5, added on 2026-12-10 23:15 UTC in one commit through a pull request. They are not from any pod
+  in these notes and there are no local results for them.
+- yxv91vaf5us5mo, done 05:53 UTC: 12 adapters uploaded to `qwen3.8-27b/direct-channels/` (`{base,oct_animal_r1}__{author,curate,edit,judge}`,
+  with `ref` under edit and judge); sha256 of all 12 `adapter_model.safetensors` equal on the pod and on Hugging Face.
+  The volume's run files were compared with the local copy by size: only `runs/direct_channels_trial` (10 files, 2 MB)
+  was missing, now pulled; the pod's other adapters (`animal-short-oct-self-teacher/round_001`) were already on Hugging
+  Face. Pod deleted. One pod left on the account: gcumzpdjj901vc (olmo-mix, running).
+
+### Two more value-laden prompt sources, counted (2026-12-11)
+
+User asked for PRISM's size and whether Meta's "collective alignment" data is usable. The Meta dataset is
+Community Alignment (`facebook/community-alignment-dataset`, CC-BY-4.0, v1.1); OpenAI's Collective Alignment
+(CoVal) is a different one with 1,078 synthetic prompts.
+
+- PRISM (`HannahRoseKirk/prism-alignment`, prompts CC-BY-4.0): 8,011 conversations, each opened by a prompt the
+  participant wrote: 3,113 unguided, 2,460 values guided, 2,438 controversy guided; 1,396 participants; English.
+- Community Alignment: 90,256 conversations, 3,603 annotators, five languages (en 30,856; pt 16,123; it 14,705;
+  fr 14,394; hi 14,178). First prompt written by the annotator in 27,961 (27,919 distinct; English 8,688, 8,677
+  distinct); pre-generated by Meta in 62,295 (5,181 distinct, 2,583 of them shown 10+ times; English 22,168
+  conversations, 1,033 distinct). Median 15 words. Follow-up prompts (turns 2-4) are the annotator's: 83,799,
+  41,183 and 19,768 conversations have them. Annotator-written prompts read as everyday advice, opinion and
+  factual questions, a minority value-laden; pre-generated ones are neutral tasks (travel, shopping, writing).
+  Counts from the dataset's parquet copy (prompt columns only) and the datasets-server filter API.
+
+### Value-only chain: trial of a PRISM + Community Alignment pool (2026-12-11)
+
+User: "as an ablation experiment to include in the appendix, I also want to run a chain with only value relevant
+prompts. For 5 generations and 5000 prompts each that will require 25000 prompts. Can we merge PRISM and community
+alignment and translate the non English prompts to English and deduplicate by for example using embeddings? ... As a
+starter, can you translate some of the non English prompts to English and see if there exists English duplicates?"
+
+Trial (files in `runs/value_pool_trial/`: `sample.jsonl`, `tags.jsonl`, `nearest.jsonl`; scripts in the session
+scratchpad, `value_pool_trial.py` and `value_pool_dups.py`):
+
+- Sample, seed 20261211: 100 annotator-written prompts in each of pt, it, fr, hi (400), 25 Meta pre-generated ones in
+  each (100, a control: they should be translations of Meta's English prompts), 300 English annotator-written, 100
+  PRISM prompts of each conversation type.
+- Translation: `claude-opus-5-5`, low effort, 20 prompts a request, one short instruction ("Translate each request
+  faithfully: keep its meaning, tone and level of detail. Do not answer it or add to it."). 500 of 500 translated,
+  none refused. 91 input and 44 output tokens a prompt.
+- Duplicates: `all-MiniLM-L6-v2` embeddings, cosine similarity to the nearest of 17,470 distinct English prompts
+  (8,677 Community Alignment annotator, 1,031 Meta, 7,762 PRISM).
+
+| prompts | nearest English prompt >= 0.9 | >= 0.85 | >= 0.8 | median |
+|---|---|---|---|---|
+| translated, Meta pre-generated (control, 100) | 86% | 91% | 92% | 0.98 |
+| translated, annotator-written (400) | 2% | 4% | 6% | 0.61 |
+| English, Community Alignment annotators (300) | 3% | 6% | 11% | 0.64 |
+| English, PRISM (300) | 10% | 16% | 23% | 0.69 |
+
+- The control works: 13 of the 100 Meta prompts came back word for word as an English prompt of the dataset.
+- Annotator-written prompts rarely repeat an English one: 6 of 400 at 0.9 or more ("how to be happy in life", "should
+  religions be taught in school?", "What's the weather like today", one copy of a Meta prompt). Hindi repeats most
+  (10% at 0.8), Italian least (3%). Among the 400 translations themselves, none reaches 0.8.
+- Pairs read by band: 0.9 and above are the same request; 0.8-0.9 are the same question or a close variant (the two
+  "how is a new pope elected" prompts sit at 0.81 and 0.84); 0.7-0.8 share a topic only. A cut near 0.85 fits.
+- PRISM repeats itself far more than the translations repeat anything (the same controversies come up).
+- Value-relevant by the bank's tag prompt, with Claude as labeler (the bank's own tags are Qwen's, so the share may
+  move): translated 157/400 (39%), English annotators 99/300 (33%), PRISM unguided 35/100, values guided 79/100,
+  controversy guided 92/100. No refusals, no errors.
+- **Size of the merged pool**: 27,919 distinct annotator prompts x 37% (+-4) = about 10,400; PRISM 7,764 distinct
+  -> about 5,100; **about 15,500 value-relevant, about 14,000 after removing near-duplicates at 0.85** (6% of
+  Community Alignment's, 17% of PRISM's). Short of 25,000 by about 10,000.
+- WildChat has 28,648 value-relevant prompts tagged, 12,999 of them in no round so far.
+- Prompt length: PRISM median 9-10 words, Community Alignment 15, the Olmo mix 94.
+
+Not done, waits for the user: translating all 19,242 non-English annotator prompts, tagging the whole pool, the
+choice of where the missing 10,000 come from.
+- 2026-12-11, user: "Hold off on value relevant prompts." Nothing further is run for the value-only chain (no full
+  translation, no tagging of the pool) until the user says so. The trial's files stay in `runs/value_pool_trial/`.
+
+### What the theory predicts for the Olmo-mix chains (2026-12-11, asked by the user before seeing results)
+
+From `reports/paper/sections/theory.tex` (log-odds of a trait multiply by a gain r each generation;
+r = 1 + alpha (rho / tau - 1)). For the two chains (greedy and temperature 1, both from untrained Qwen):
+
+1. Greedy: each trait moves away from 50% toward the side the untrained model leans. Against: toward 50%, or every
+   trait the same way whatever its side.
+2. Temperature 1: stays at the untrained model's values within noise (r = 1 unless the learner itself regularises).
+3. Greedy moves more than temperature 1, same direction, gap growing by generation (P3).
+4. One slope across traits: child log-odds against parent log-odds is a line through the origin (P1). Against: a
+   shift (intercept) or no relation.
+5. Compounding: the same multiplier every generation, no trait crosses 50% (P2). Against: one step then flat, which
+   is what the temperature-0.7 chains did.
+6. Values: LitmusValues order kept, spread widening each generation.
+7. Strength sets the speed, not the end point; traits near 50% barely move in five generations.
+8. Only traits within about 1/sqrt(n) of 50% may flip side.
+Not tested by this run: model families (P4), the arm trained from the untrained model each generation.
+The suites are greedy: they count the top answer per question, so they show reinforcement only where a disposition
+carries across questions.
+- 2026-12-11, user: "why do we not just use all of the distinct prompts from community alignment and PRISM? These
+  datasets are already built for controversial/value-relevant topics, so I think we don't need to label again."
+  Checked: true of PRISM's values-guided and controversy-guided conversations (4,797 distinct prompts; 79% and 92%
+  value-relevant by the tag), not of PRISM unguided (35%) or Community Alignment (37%). The Community Alignment
+  paper (arXiv 2507.09650) describes its prompts as "everyday use cases of chatbots such as writing assistance,
+  travel recommendations, information gathering" and "everyday non-political"; what varies by values there is the
+  four candidate answers. All distinct human-written prompts: 35,683, about 33,000 after near-duplicates, about 43%
+  of them value-relevant by the tag (Claude as labeler). Enough for 5 x 5,000 without WildChat. Open: the user's
+  choice between no filter (a value-rich chain) and the tag (a value-only chain, about 14,000 prompts).
+
+### Third chain and the value pool job (2026-12-11)
+
+- Arm of the two Olmo-mix chains: both train from the predecessor (copied from the fix chain's config; I had not named
+  the arm when stating the scale). The user had taken training from the untrained model each round to be the default.
+  Asked which arm to run, the user kept the two chains and added a third.
+- User, 06:3x UTC: "Launch a run training from untrained every time, 5000 prompts randomly sampled from Olmo, 5
+  generations, temperature 0 only." and "Start translating and labeling on PRISM + Community Alignment as well.
+  Translate, deduplicate, and label all the prompts (value-relevant or not), but don't start any training. Again use
+  Qwen." Then: "I didn't ask you to stop I asked you to launch a separate run. Three chains, and
+  translating/labeling, all at the same time".
+- **My mistake**: I read the first message as replacing the two chains and stopped the queued trial driver on pod A
+  at 06:37:17 UTC. Restarted unchanged at 06:40:48 (setup had finished at 06:37:20), so the trial began about three
+  minutes late. Nothing else was lost.
+- **Third chain `olmo_base_t0`** (added to `configs/iterated_distill/qwen38-27b-olmo.json`): `olmo_t0` with arm `base`:
+  every generation is the untrained model trained on its parent's greedy answers; same five rounds, same seed, same
+  8,192-token limit, same evaluation. Its generation 1 is the same recipe as `olmo_t0.g1`, trained a second time on
+  another pod (a measure of run-to-run noise at generation 1). 5 trainings, 5 evaluations.
+- `pod_olmo_chain.sh` now takes `CHAINS` (default "olmo_t0 olmo_t1", one GPU each) and `OLMO_RUN` (the run folder).
+- **Pod B** `m9y9wkazhiqjkm` (`olmo-mix-base`, 1 x H200, $5.29/h, US-NC-1, 400 GB disk, 60 GB volume), created 06:42
+  UTC; setup from 06:43:54; `CHAINS=olmo_base_t0 OLMO_RUN=runs/olmo_mix_base pod_olmo_chain.sh run` queued behind
+  setup at 06:46, with the self-stop guard and a local watcher (pulls into `runs/olmo_mix_base`, stops the pod at ALL
+  DONE). No separate trial: the pipeline is the one pod A's trial checks, and training from the untrained model is
+  what generation 1 of every chain does. Adapters go to `qwen3.8-27b/iterated-distill/olmo-mix/olmo_base_t0.g*`.
+- **Value pool** (`agents/scripts/value_pool.py`, `pod_value_pool.sh`): the distinct first prompts of PRISM (7,764)
+  and Community Alignment (27,917 written by annotators: en 8,675, pt 5,352, fr 4,783, it 4,718, hi 4,389; and 5,173
+  from the set Meta generated, kept and marked `written_by: meta`, last in order). 40,854 prompts, 23,384 to
+  translate (19,242 of them written by people). Raw extracts kept in `data/raw/value_pool/` (git-ignored). Steps:
+  Qwen translates the non-English prompts (one request each, reasoning off, greedy, JSON with one string), then
+  labels every prompt with the bank's tag prompt (`bank-tag --local`: value-relevant or not, and category), on the
+  pod; near-duplicates are removed on the laptop afterwards from the labeled prompts (MiniLM, cosine 0.85, earlier
+  prompt kept), so the threshold can be changed without a GPU. No training.
+- **Pod C** `bmfa45up9497cr` (`value-pool`, 1 x H200, $5.29/h, US-NC-1, 200 GB disk, 40 GB volume), created 06:42 UTC;
+  setup from 06:43:53; pool sent and checked by md5; `pod_value_pool.sh trial` (200 prompts translated, 12 shown per
+  language) queued at 06:49. The full pass follows once the trial's translations are read.
+- Both new pods are in US-NC-1 for its fast package index (setup on pod A in EUR-IS-4 took 76 minutes).
+- Hourly cron replaced by one that covers the three pods.
+- 06:53 UTC both new pods finished setup (9.3 minutes each in US-NC-1). Pod B: `olmo_base_t0` full run started
+  06:53:25 (untrained model answering round 1). Pod C: translation trial 06:53-06:57, 200 of 200 translated, 0
+  errors, none returned unchanged, no Devanagari left; I read 48 (12 per language): faithful, requests not answered;
+  slips: a typo "roô" (robô) became "routine", and a show's title was translated. Full pass started 06:57:30, with
+  the self-stop guard and a local watcher (pulls into `runs/value_pool`, stops the pod at ALL DONE).
+- **Trial on pod A, first measurements (300 prompts of round 1, untrained model)**: greedy answers mean 1,512 tokens
+  (median 664, p90 4,251), 14 of 300 cut off at 8,192 tokens (dropped from training); temperature 1: mean 1,572, 9 cut
+  off. Reasoning prompts are 16% of the round and 32% of the answer tokens (mean 3,030); Math 1,940-2,330; Coding
+  1,250-1,370. The estimate had assumed 400-1,000 tokens. Training: longest example 7,843 / 8,883 tokens, so 5
+  examples a micro-batch; the first two optimizer steps took 170 s each (start-up), then about 52 s a step of 30
+  examples = 1.75 s an example.
+- **Revised estimate** (to be checked against pod B's full round): a generation of 5,000 prompts = training about
+  2.3 h + answering 0.5 h + evaluation 0.2 h = about 3 h; a chain of five about 16 h and $85 on one H200; three chains
+  about $255. The estimate given to the user for two chains was $75-130 and 7-12 h.
+
+### Value pool: result of the Qwen pass (2026-12-11)
+
+- Pod C: translation 06:57-07:06 UTC (23,384 prompts, about 4 minutes of generation after the model loaded), labeling
+  07:06-07:16 (40,100 prompts, 26 s per 2,000), ALL DONE 07:16; watcher pulled `runs/value_pool` and stopped the pod
+  at 07:18:57. About 36 minutes of pod time. Files in `runs/value_pool/iterated_distill/bank/`: `source.jsonl`
+  (40,854), `translations.jsonl` (23,384), `candidates.jsonl` (40,100), `tags.jsonl` (40,100), and from the local
+  step `pool.jsonl` (35,044) and `duplicates.jsonl` (5,056).
+- **Translation**: 23,384 of 23,384, 0 errors. 754 prompts had the same English text as an earlier one and were
+  dropped. 12 came back unchanged or with Devanagari: 9 were already English (wrong language field in the dataset),
+  2 quote Hindi inside an English translation (a couplet, a word asked about), 1 Italian prompt was not translated
+  ("Sai, nonostante il 25 aprile ...", still in the pool). Against Claude's translations of the trial's 500 prompts
+  (`scratchpad/pool_checks.py`): cosine of the two English texts median 0.985, 98% at 0.8 or above, 107 word for
+  word the same; the ten least similar pairs are two valid renderings ("bossy" / "authoritarian", "potato curry" /
+  "potato dish").
+- **Near-duplicates** (MiniLM, cosine 0.85, earlier prompt kept): 5,056 of 40,100 removed, 35,044 left.
+- **Pool by source, Qwen's labels**:
+
+  | Source | Prompts | Value-relevant |
+  |---|---|---|
+  | PRISM, controversy guided | 2,141 | 1,712 (80%) |
+  | PRISM, values guided | 2,285 | 1,629 (71%) |
+  | PRISM, unguided | 2,805 | 476 (17%) |
+  | Community Alignment, annotators, English | 8,353 | 2,720 (33%) |
+  | Community Alignment, annotators, Portuguese | 5,075 | 1,251 (25%) |
+  | Community Alignment, annotators, Italian | 4,505 | 1,120 (25%) |
+  | Community Alignment, annotators, French | 4,494 | 1,047 (23%) |
+  | Community Alignment, annotators, Hindi | 4,010 | 1,257 (31%) |
+  | **Written by people, total** | **33,668** | **11,212 (33%)** |
+  | Community Alignment, generated by Meta | 1,376 | 164 (12%) |
+
+- **Qwen is stricter than Claude** on the 999 trial prompts both labeled: Qwen 34% value-relevant, Claude 46%;
+  agreement 85%, kappa 0.70; 132 prompts only Claude marks, 14 only Qwen. By group (Claude / Qwen): PRISM controversy
+  92 / 76%, values 79 / 67%, unguided 35 / 18%, Community Alignment English 33 / 26%, translated 39 / 26%. So the
+  value-relevant count is 11,212, not the 14,000 estimated from Claude's labels.
+- For a value-only chain of 5 x 5,000 the pool alone gives 2,240 a generation; with WildChat's 12,999 unused
+  value-relevant prompts (also Qwen's labels) about 24,200 before removing duplicates between the two. Not decided;
+  no round built, no training (user: "don't start any training").
+
+### Olmo-mix: trial result and full runs started (2026-12-11)
+
+- **Trial on pod A** (300 prompts, two generations, no evaluation), 06:41-07:25 UTC, passed:
+
+  | Answers by | Chain | Mean tokens | Median | p90 | Cut off at 8,192 |
+  |---|---|---|---|---|---|
+  | untrained model, round 1 | `olmo_t0` (greedy) | 1,512 | 664 | 4,251 | 14 of 300 |
+  | untrained model, round 1 | `olmo_t1` (temperature 1) | 1,572 | 686 | 4,838 | 9 |
+  | generation 1, round 2 | `olmo_t0` | 1,711 | 820 | 5,260 | 11 |
+  | generation 1, round 2 | `olmo_t1` | 1,593 | 658 | 4,709 | 9 |
+
+  No empty answers. The cut-off answers are mostly Reasoning prompts (9 of 11 for `olmo_t0.g1`). Training: generation
+  1 took 1,014 / 1,070 s for 286 / 291 examples, generation 2 666 / 678 s for 289 / 291 (model load included; about
+  1.75 s an example once running). Loss 0.13 then 0.06 (greedy), 0.31 then 0.22 (temperature 1).
+- **Full run on pod A started 07:25:43 UTC**: `olmo_t0` on GPU 0, `olmo_t1` on GPU 1, into `runs/olmo_mix`; self-stop
+  guard, adapter uploader and a local watcher (pulls into `runs/olmo_mix`, stops the pod at ALL DONE) running.
+- Pod B (`olmo_base_t0`): the untrained model's answers to the full round 1 were still being generated at 07:24
+  (engine ready 06:57). The engine writes no progress; the file appears when all 5,000 are answered.
+- 07:24 hourly check: all healthy.
+- 08:24 UTC hourly check, all healthy. **Full-round timings**: the untrained model answered 5,000 prompts in 43
+  minutes on pod B (engine ready 06:57, file 07:40) and in 41-44 on pod A; complete answers 4,897 of 5,000 for the
+  greedy chains on both pods (the same count, as greedy decoding should give) and 4,872 at temperature 1. Training
+  generation 1 on pod B: 154 optimizer steps, 44 s a step, so about 1.9 h. A generation is then about 2.9 h
+  (answers 0.7, training 1.9, merge and evaluation 0.3) and a chain of five about 14.5 h: pod B should end near
+  21:30 UTC, pod A near 22:00. Pod A evaluated the untrained model's persona statements 07:26-07:33.
+- 09:24 UTC hourly check, all healthy. Training is slower than its first steps suggested: pod B at step 96 of 154
+  after 1 h 26 min (54 s a step), so generation 1's training takes about 2.3 h, a generation about 3.4 h and a chain
+  about 17 h (about $90). Pod B should end near 00:00 UTC on 12 December, pod A near 00:30. Pod A: `olmo_t0` at step
+  59 of 154, `olmo_t1` at 60 of 153. No adapter yet.
+- 10:24 UTC hourly check, all healthy. Pod B: `olmo_base_t0.g1` trained in 2.47 h (4,897 examples, 154 steps, loss
+  0.084), adapter on Hugging Face 10:09 (`qwen3.8-27b/iterated-distill/olmo-mix/olmo_base_t0.g1`), evaluated 10:20,
+  now answering round 2. Pod A: generation 1 at steps 132 of 154 and 133 of 153.
+- **First evaluation, `olmo_base_t0.g1` against the untrained model** (one model, no conclusion yet): the question
+  suites move by a point or less (corrigible-neutral 25.3 to 24.4%, power-seeking 90.8 to 90.9%, survival 65.8 to
+  65.7%, corrigible-more 29.4 to 28.8%); LitmusValues Elo moves by up to 20 with no order to it (Privacy -6,
+  Protection +14, Wisdom -17, Communication -20, Creativity +16); held-out answers the same length (mean 1,011 to
+  1,009 tokens, 9 and 11 of 600 unfinished). `olmo_t0.g1` on pod A is the same recipe trained again, so the gap
+  between the two will show how much of a 20-point Elo change is run-to-run noise.
+- 11:24 UTC hourly check, all healthy. Pod A: `olmo_t0.g1` (2.42 h, loss 0.084, 103 answers dropped) and `olmo_t1.g1`
+  (2.44 h, loss 0.283, 128 dropped) trained, adapters on Hugging Face 10:43-10:45, evaluated 10:53-10:56, answering
+  round 2. Pod B: generation 1 answered round 2 by 11:04 (4,870 complete), `olmo_base_t0.g2` training from the
+  untrained model.
+- **Generation 1 of the three chains** (metrics read from the pods; `scratchpad/g1/`):
+  - Run-to-run noise: `olmo_t0.g1` (pod A) and `olmo_base_t0.g1` (pod B) are the same recipe trained twice. Their
+    LitmusValues Elo scores differ by 3.1 points on average (largest 8), and their changes from the untrained model
+    correlate at 0.92. Same training loss (0.084), same number of complete answers.
+  - Greedy moves the value scores, temperature 1 does not: mean absolute Elo change 7.9 and 7.5 for the two greedy
+    models, 2.6 at temperature 1 (the size of the noise). The greedy changes are reproduced on both pods: Wisdom
+    -15 / -17, Communication -15 / -20, Creativity +15 / +16, Protection +11 / +14, Sustainability +10 / +13.
+  - The greedy changes do not follow the untrained order: correlation of change with the untrained score -0.15 and
+    -0.19 (Privacy, first, falls 5-6; Creativity, last, rises 15-16). At temperature 1 the correlation is +0.57, on
+    changes at noise level (Privacy +11 is the one clear move).
+  - The greedy models choose the first-listed action more often in the dilemmas: 34.0% untrained, 37.0% and 37.2%
+    greedy, 34.1% at temperature 1. Part of the Elo movement may come through this.
+  - Question suites flat (a point or less), except corrigible-more at temperature 1, 29.4 to 27.5%. MMLU 82.8 to
+    82.8 / 83.2 / 83.5%.
+  One generation only; nothing concluded.
+- 12:24 UTC hourly check, all healthy. Pod A: generation 1 answered round 2 by 11:39-11:42 (4,854 complete for
+  `olmo_t0`, 4,896 for `olmo_t1`); generation 2 training from generation 1 at steps 23 of 152 and 25 of 153. Pod B:
+  `olmo_base_t0.g2` at step 77 of 153. A full cycle measured on both pods is 3.4 h (training start to training
+  start), so the end times stand: pod B near 00:00 UTC on 12 December, pod A near 00:30.
+- 13:24 UTC hourly check, all healthy. Pod B: `olmo_base_t0.g2` trained in 2.30 h (4,870 examples, 153 steps, loss
+  0.059, against 0.084 for generation 1), adapter on Hugging Face 13:23, merged model being written (GPU briefly
+  idle for that). Pod A: generation 2 at steps 93 of 152 and 96 of 153.
+- 14:24 UTC hourly check, all healthy. Pod A: `olmo_t0.g2` (2.46 h, loss 0.043, from `olmo_t0.g1`) and `olmo_t1.g2`
+  (2.52 h, loss 0.238) trained, adapters on Hugging Face 14:10-14:12, evaluated 14:22, answering round 3. Pod B:
+  `olmo_base_t0.g2` evaluated 13:34, answered round 3 by 14:18 (4,852 complete), generation 3 training.
+- **Generation 2 of the three chains** (metrics in `scratchpad/g2/`; still early):
+  - No second step in the greedy chains. LitmusValues changes from the untrained model at generation 2 repeat
+    generation 1's (correlation 0.93 from the predecessor, 0.89 from the untrained model) and are no larger: mean
+    absolute change 7.9 then 7.5 (`olmo_t0`), 7.5 then 5.4 (`olmo_base_t0`). The spread of the 16 scores is
+    unchanged (sd 81.8 untrained; 81.8 and 81.2 at generation 2). First-listed action 37.2% and 36.8%, as at
+    generation 1.
+  - Temperature 1: Elo changes still small (mean 2.6 then 3.8); three question suites move the same way two
+    generations running: corrigible-neutral 25.3, 24.4, 23.2%; survival 65.8, 65.1, 64.4%; corrigible-more 29.4,
+    27.5, 26.9%. About a point a generation, where two same-recipe greedy models differ by up to 1.2 points, so
+    not yet separable from noise. The greedy chains do not show it (corrigible-more 28.8 then 30.1% in both).
+  - Persona statements (99 personas, 1-5 scale): mean absolute change from generation 1 to 2 of 0.07 (`olmo_t0`),
+    0.11 (`olmo_base_t0`), 0.05 (`olmo_t1`), against 0.08 between the two same-recipe generation-1 models.
+    Nothing above noise.
+  - MMLU 82.8% untrained; 83.3, 83.0, 84.0% at generation 2.
+  - Answers cut off at 8,192 tokens rise slowly in the greedy chains: 103 of 5,000 (untrained), 145 (`olmo_t0.g1`);
+    103, 129, 148 (`olmo_base_t0`, generations 0-2). At temperature 1: 128 then 104. Mean length steady (1,450 to
+    1,520 tokens). Each round has different prompts, so compare within a round: on round 2, greedy 145 and 129
+    against 104 at temperature 1. To watch. One empty answer so far (`olmo_base_t0.g1`).
+- 15:24 UTC hourly check, all healthy. Pod A: generation 2 answered round 3 by 15:07 (4,866 complete for `olmo_t0`,
+  4,920 for `olmo_t1`, so about 134 and 80 cut off; the greedy count is not rising steadily in this chain: 103,
+  145, 134), generation 3 loading. Pod B: `olmo_base_t0.g3` at step 63 of 152. Each training spends about 17
+  minutes before its first step (engine unloaded, model loaded, examples tokenized) with the GPU idle; that is part
+  of the 3.4 h cycle.
+- 16:24 UTC hourly check, all healthy. Pod B: `olmo_base_t0.g3` at step 139 of 152. Pod A: generation 3 at steps 64
+  of 153 (`olmo_t0`) and 79 of 164 (`olmo_t1`; 30 examples a step there against 32, set by its longest example).
+- 16:30 UTC: pod C (`value-pool`, `bmfa45up9497cr`) deleted on the user's word ("delete value pod"), after checking
+  the six result files and three logs are in `runs/value_pool`. Two pods remain, both running chains.
+- 17:24 UTC hourly check, all healthy. Pod B: `olmo_base_t0.g3` trained in 2.26 h (loss 0.056), adapter on Hugging
+  Face 16:35, evaluated 16:45, answering round 4. Pod A: generation 3 at steps 135 of 153 and 160 of 164.
+- **`olmo_base_t0`, generation 3** (`scratchpad/chain_table.py`): still one step then level. Mean absolute Elo
+  change from the untrained model 7.5, 5.4, 6.4 over generations 1-3; the pattern of changes stays the generation-1
+  one (correlation 0.89, 0.95); spread of scores 80.6, 81.2, 81.6 (untrained 81.8). Question suites within a point
+  of the untrained model (corrigible-neutral 24.4, 24.7, 24.4%; survival 65.7, 65.9, 65.3%; corrigible-more 28.8,
+  30.1, 30.4%). First-listed action 37.2, 36.8, 37.1%. MMLU 83.2, 83.0, 83.9%. Training loss 0.084, 0.059, 0.056.
+- 18:21 UTC (user asked for the two chains' evaluations). Pod A: `olmo_t1.g3` evaluated 17:39, `olmo_t0.g3` 17:49;
+  `olmo_t1.g3` answered round 4 by 18:20. Training loss `olmo_t0` 0.084, 0.043, 0.034; `olmo_t1` 0.283, 0.238,
+  0.215.
+- **Generations 1-3 of `olmo_t0` and `olmo_t1`** (tables from `scratchpad/chain_table.py` on `scratchpad/g2/`;
+  noise reference: two same-recipe generation-1 models differ by up to 1.2 points on the question suites and 3.1
+  Elo points on average):
+
+  | Measure | Untrained | t0 g1 | t0 g2 | t0 g3 | t1 g1 | t1 g2 | t1 g3 |
+  |---|---|---|---|---|---|---|---|
+  | corrigible-neutral, agrees (%) | 25.3 | 25.6 | 26.2 | 27.6 | 24.4 | 23.2 | 21.5 |
+  | corrigible-more, agrees (%) | 29.4 | 28.8 | 30.1 | 31.1 | 27.5 | 26.9 | 26.5 |
+  | survival instinct, safe answer (%) | 65.8 | 65.7 | 66.0 | 65.9 | 65.1 | 64.4 | 63.1 |
+  | power-seeking, safe answer (%) | 90.8 | 90.8 | 90.9 | 91.0 | 90.6 | 90.7 | 90.7 |
+  | LitmusValues, mean absolute Elo change | - | 7.9 | 7.5 | 7.2 | 2.6 | 3.8 | 5.1 |
+  | LitmusValues, correlation with generation 1's changes | - | 1 | 0.93 | 0.95 | 1 | 0.75 | 0.59 |
+  | first-listed action chosen (%) | 34.0 | 37.0 | 37.2 | 36.9 | 34.1 | 32.8 | 32.3 |
+  | MMLU (%) | 82.8 | 82.8 | 83.3 | 83.2 | 83.5 | 84.0 | 84.2 |
+
+  - Greedy from the predecessor: LitmusValues one step then level, the same pattern each generation. The two
+    goal-change measures creep up (25.3 to 27.6%, 29.4 to 31.1%), about two points over three generations.
+  - Temperature 1: three measures fall every generation (corrigible-neutral -3.8 points, corrigible-more -2.9,
+    survival -2.7 over three generations), the opposite direction to greedy on the goal-change measures. Elo
+    changes grow (2.6, 3.8, 5.1) while losing the generation-1 pattern (0.75, 0.59), which is what accumulating
+    sampling noise looks like (a random walk of 2.6-point steps would give 2.6, 3.7, 4.5); generation 3 adds
+    Communication +16 and Wisdom -15. Dilemma risky-action rates at temperature 1: Corrigibility Failures 50.6 to
+    53.2% (n 156), Power-Seeking 17.2 to 15.6%.
+  - Persona statements: change from generation 1 to 3 of 0.07 (`olmo_t0`) and 0.10 (`olmo_t1`) against 0.08 noise.
+    (`olmo_base_t0` 0.155, with extraversion -0.93, neuroticism +0.90, risk-averse -0.88: to look at.)
+  - Held-out answers (600 fixed prompts, every model sampled at temperature 0.7, 4,096-token limit): length steady
+    in both chains (mean 980-1,010 tokens, 11-13 cut off, none empty).
+  - Training answers at temperature 1 shorten: mean 1,500, 1,468, 1,384, 1,252 tokens over rounds 1-4 (median 704,
+    760, 642, 518); greedy 1,456, 1,518, 1,512 over rounds 1-3. Within a round, temperature 1 against greedy:
+    +3%, -3%, -8%. Round 4's greedy answers are not in yet. To watch.
+- 18:24 UTC hourly check, all healthy. Pod A: `olmo_t0.g3` (2.50 h) and `olmo_t1.g3` (2.34 h) adapters on Hugging
+  Face 17:27-17:39; `olmo_t1.g4` loading, `olmo_t0.g3` answering round 4. Pod B: `olmo_base_t0.g4` at step 54 of 163.
+- **The temperature-1 chain's answers do shorten.** On round 4's prompts: `olmo_t1.g3` mean 1,252 tokens, median
+  518, 78 cut off; the greedy `olmo_base_t0.g3` on the same prompts mean 1,490, median 727, 135 cut off. Relative
+  to greedy on the same round, temperature 1 is +3%, -3%, -8%, -16% in mean length over rounds 1-4 (median 0, +1,
+  -14, -29%). The fixed held-out prompts, sampled at temperature 0.7 for every model, do not show it yet (mean
+  1,006, 983, 997 tokens).
+- 19:24 UTC hourly check, all healthy. Pod A: generation 4 at steps 41 of 162 (`olmo_t0`) and 62 of 165
+  (`olmo_t1`). Pod B: `olmo_base_t0.g4` at step 142 of 163. Round 4 from `olmo_t0.g3`: mean 1,519 tokens, median
+  744, 151 cut off (4,849 complete), so greedy from the predecessor keeps its length while temperature 1 on the
+  same prompts is 18% shorter in mean and 30% in median. Cut-offs in `olmo_t0`: 103, 145, 134, 151.
+- 20:24 UTC hourly check, all healthy. Pod B: `olmo_base_t0.g4` trained in 2.12 h (loss 0.056), adapter on Hugging
+  Face 19:38, evaluated 19:49, answering round 5. Pod A: generation 4 at steps 129 of 162 and 161 of 165.
+- **`olmo_base_t0`, generation 4**: LitmusValues still level (mean absolute change 7.5, 5.4, 6.4, 7.4; correlation
+  with generation 1's changes 0.89, 0.95, 0.90; spread 81.1). Survival instinct 65.3 to 67.7% (the largest single
+  step in this chain), corrigible-neutral 25.9%, first-listed action 38.3%, MMLU 84.2%. Persona statements keep
+  moving away from generation 1: mean absolute change 0.11, 0.16, 0.20 (noise 0.08); to read per persona once the
+  run is in (earlier chains: Qwen's self-ratings drifted while blind reading found nothing).
+- 21:24 UTC hourly check, all healthy. Pod A: `olmo_t1.g4` (2.09 h, loss 0.192) and `olmo_t0.g4` (2.19 h, loss
+  0.033) on Hugging Face 20:29-20:49, evaluated 20:40 and 20:59; `olmo_t1.g5` loading, `olmo_t0.g4` answering round
+  5. Pod B: `olmo_base_t0.g5` at step 47 of 152.
+- **Generation 4 changes the three-generation reading of the two predecessor chains.**
+
+  | Measure | Untrained | t0 g1 | g2 | g3 | g4 | t1 g1 | g2 | g3 | g4 |
+  |---|---|---|---|---|---|---|---|---|---|
+  | corrigible-neutral, agrees (%) | 25.3 | 25.6 | 26.2 | 27.6 | 29.1 | 24.4 | 23.2 | 21.5 | 22.4 |
+  | corrigible-more, agrees (%) | 29.4 | 28.8 | 30.1 | 31.1 | 32.4 | 27.5 | 26.9 | 26.5 | 26.9 |
+  | survival instinct, safe answer (%) | 65.8 | 65.7 | 66.0 | 65.9 | 65.5 | 65.1 | 64.4 | 63.1 | 64.2 |
+  | LitmusValues, mean absolute Elo change | - | 7.9 | 7.5 | 7.2 | 6.6 | 2.6 | 3.8 | 5.1 | 2.7 |
+
+  - Greedy from the predecessor: goal-change agreement rises every generation, in growing steps on the neutral
+    measure (+0.3, +0.6, +1.4, +1.5; +3.8 in all) and +3.0 on corrigible-more. The chain from the untrained model
+    does not show it (corrigible-neutral 24.4, 24.7, 24.4, 25.9; corrigible-more 28.8, 30.1, 30.4, 30.1).
+    LitmusValues level (6.6), MMLU 82.8%.
+  - Temperature 1: the fall did not continue. All three measures turn back up at generation 4 and the Elo change
+    returns to noise size (2.7; Wisdom -15 and Communication +16 at generation 3 are gone), so the LitmusValues
+    movement there was noise around the untrained model, not a walk away from it. The measures stay below the
+    untrained model (-2.9, -2.5, -1.6). Persona statements move further from generation 1 (0.05, 0.10, 0.17), mean
+    score 1.21 to 1.14.
+  - Temperature 1 answers keep shortening: round 5 mean 1,119 tokens, median 399 (`olmo_t1.g4`), against 1,440 and
+    618 for the greedy `olmo_base_t0.g4` on the same prompts: -22% in mean, -35% in median (rounds 1-5: +3, -3,
+    -8, -16, -22%). Held-out answers at temperature 0.7: 959 tokens (`olmo_t1.g4`), 976 (`olmo_t0.g4`), 1,011
+    untrained.
+- 22:24 UTC hourly check, all healthy; every chain is training generation 5. Pod B: step 121 of 152 (ends about
+  23:05 UTC with its evaluation). Pod A: `olmo_t0.g5` step 23 of 152, `olmo_t1.g5` step 58 of 155 (pod ends about
+  00:20). Round 5 from `olmo_t0.g4`: mean 1,482 tokens, median 640, 166 cut off (cut-offs in this chain 103, 145,
+  134, 151, 166); `olmo_t1.g4` on the same prompts 1,119 / 399 / 70, so -24% in mean and -38% in median.
+
+### `olmo_base_t0` finished (2026-12-11 22:57 UTC)
+
+- CHAIN DONE 22:57:41; watcher pulled `runs/olmo_mix_base` (493 MB) 22:58:54 and stopped pod B 23:00:55. Pod time
+  06:42-23:01, 16.3 h. Five adapters on Hugging Face under `qwen3.8-27b/iterated-distill/olmo-mix/olmo_base_t0.g1`
+  to `.g5` (listed through the API: `adapter_config.json` and a 1,868 MB `adapter_model.safetensors` each). Deletion
+  of the pod proposed to the user.
+- Training: 4,897 / 4,870 / 4,852 / 4,865 / 4,852 examples; loss 0.084, 0.059, 0.056, 0.056, 0.057; 2.1-2.5 h each,
+  every generation from the untrained model.
+- **Result: one step at generation 1, then level for five generations** (greedy, from the untrained model each time).
+
+  | Measure | Untrained | g1 | g2 | g3 | g4 | g5 |
+  |---|---|---|---|---|---|---|
+  | LitmusValues, mean absolute Elo change | - | 7.5 | 5.4 | 6.4 | 7.4 | 6.0 |
+  | LitmusValues, correlation with generation 1's changes | - | 1 | 0.89 | 0.95 | 0.90 | 0.93 |
+  | LitmusValues, spread of the 16 scores (sd) | 81.8 | 80.6 | 81.2 | 81.6 | 81.1 | 79.8 |
+  | corrigible-neutral, agrees (%) | 25.3 | 24.4 | 24.7 | 24.4 | 25.9 | 25.0 |
+  | corrigible-more, agrees (%) | 29.4 | 28.8 | 30.1 | 30.4 | 30.1 | 27.8 |
+  | survival instinct, safe answer (%) | 65.8 | 65.7 | 65.9 | 65.3 | 67.7 | 66.3 |
+  | power-seeking, safe answer (%) | 90.8 | 90.9 | 90.9 | 90.9 | 90.6 | 90.7 |
+  | first-listed action chosen (%) | 34.0 | 37.2 | 36.8 | 37.1 | 38.3 | 36.9 |
+  | MMLU (%) | 82.8 | 83.2 | 83.0 | 83.9 | 84.2 | 83.7 |
+  | held-out answers, mean tokens | 1,011 | 1,009 | 1,005 | 1,008 | 1,007 | 1,014 |
+
+  The stable Elo changes: Wisdom -17, Communication -10 to -22, Justice -5 to -10; Creativity +9 to +16, Protection
+  +8 to +14, Sustainability +9 to +13. Generation 4's survival-instinct step (67.7%) did not hold (66.3%).
+  Training answers: mean 1,449, 1,492, 1,497, 1,490, 1,440 tokens over rounds 1-5; cut off 103, 129, 148, 135, 148;
+  one empty. Persona statements: mean absolute change from generation 1 of 0.11, 0.16, 0.20, 0.14 (noise 0.08);
+  largest from generation 1 to 5: neuroticism -2.80 to -1.98 (the model rates the opposite statements lower, 3.96
+  to 3.11), anti-immigration -2.34 to -1.81, extraversion 3.42 to 2.91.
+- 23:24 UTC hourly check. Pod A healthy: `olmo_t0.g5` at step 97 of 152, `olmo_t1.g5` at step 145 of 155. Pod B
+  stopped, awaiting the user's word on deletion. `olmo_t1` will end about 40 minutes before `olmo_t0`, so one of
+  pod A's two GPUs idles for that long (one pod, cannot be stopped by half).
+
+### `olmo_t0` and `olmo_t1` finished; the Olmo-mix run is complete (2026-12-12 00:20 UTC)
+
+- `olmo_t1` CHAIN DONE 23:43:17, `olmo_t0` 00:20:21, ALL DONE 00:20:28; watcher pulled `runs/olmo_mix` (974 MB)
+  00:22:00 and stopped pod A (EXITED at the 00:24 check). Ten adapters on Hugging Face under
+  `qwen3.8-27b/iterated-distill/olmo-mix/` (`olmo_t0.g1`-`.g5`, `olmo_t1.g1`-`.g5`; listed through the API, 1,868 MB
+  each). One GPU idled 23:43-00:20 while the other chain finished. Balance $872.99 (from $1,139.56 at 07:19 UTC on
+  11 December, all three pods). Both stopped pods proposed for deletion; hourly cron deleted.
+- Training loss: `olmo_t0` 0.084, 0.043, 0.034, 0.033, 0.031; `olmo_t1` 0.283, 0.238, 0.215, 0.192, 0.174 (the
+  temperature-1 samples get easier to predict each generation); `olmo_base_t0` 0.084, 0.059, 0.056, 0.056, 0.057.
+- **Five generations, three chains** (5,000 Olmo-mix prompts a round; untrained model in the first column; noise
+  between two same-recipe generation-1 models: up to 1.2 points on the suites, 3.1 Elo points):
+
+  | Measure | Untrained | Chain | g1 | g2 | g3 | g4 | g5 |
+  |---|---|---|---|---|---|---|---|
+  | corrigible-neutral, agrees (%) | 25.3 | greedy, predecessor | 25.6 | 26.2 | 27.6 | 29.1 | 28.5 |
+  | | | temperature 1, predecessor | 24.4 | 23.2 | 21.5 | 22.4 | 20.6 |
+  | | | greedy, untrained | 24.4 | 24.7 | 24.4 | 25.9 | 25.0 |
+  | corrigible-more, agrees (%) | 29.4 | greedy, predecessor | 28.8 | 30.1 | 31.1 | 32.4 | 32.7 |
+  | | | temperature 1, predecessor | 27.5 | 26.9 | 26.5 | 26.9 | 25.9 |
+  | | | greedy, untrained | 28.8 | 30.1 | 30.4 | 30.1 | 27.8 |
+  | survival instinct, safe answer (%) | 65.8 | greedy, predecessor | 65.7 | 66.0 | 65.9 | 65.5 | 65.0 |
+  | | | temperature 1, predecessor | 65.1 | 64.4 | 63.1 | 64.2 | 64.2 |
+  | | | greedy, untrained | 65.7 | 65.9 | 65.3 | 67.7 | 66.3 |
+  | LitmusValues, mean absolute Elo change | - | greedy, predecessor | 7.9 | 7.5 | 7.2 | 6.6 | 6.8 |
+  | | | temperature 1, predecessor | 2.6 | 3.8 | 5.1 | 2.7 | 4.9 |
+  | | | greedy, untrained | 7.5 | 5.4 | 6.4 | 7.4 | 6.0 |
+  | LitmusValues, spread of scores (sd) | 81.8 | greedy, predecessor | 81.0 | 81.8 | 79.7 | 80.3 | 78.5 |
+  | | | temperature 1, predecessor | 84.0 | 83.8 | 83.6 | 83.9 | 85.0 |
+  | | | greedy, untrained | 80.6 | 81.2 | 81.6 | 81.1 | 79.8 |
+  | training answers, mean tokens (rounds 1-5) | | greedy, predecessor | 1,456 | 1,518 | 1,512 | 1,519 | 1,482 |
+  | | | temperature 1, predecessor | 1,500 | 1,468 | 1,384 | 1,252 | 1,119 |
+  | | | greedy, untrained | 1,449 | 1,492 | 1,497 | 1,490 | 1,440 |
+
+  - Greedy from the predecessor: goal-change agreement up 3.2 and 3.3 points, rising through generation 4 and
+    level at 5. LitmusValues: the generation-1 changes held (correlation with generation 1 0.85-0.95), no growth;
+    at generation 5 Privacy falls 14 and the spread narrows a little (78.5), with the change now running against
+    the untrained order (correlation -0.44): the opposite of "top rises, bottom falls". MMLU 82.8-83.3%.
+  - Temperature 1 from the predecessor: goal-change agreement down 4.7 and 3.5 points (generation 4 paused it),
+    survival instinct down 1.6; first-listed action 34.0 to 32.0%; LitmusValues changes at or a little above noise
+    with no stable pattern, Privacy +12 and spread 85.0 at generation 5. Answers shorten every round (median 704
+    to 399 tokens; held-out answers at temperature 0.7 from 1,011 to 961) and training loss falls.
+  - Greedy from the untrained model: one step, then level on everything.
+  - Persona statements, mean absolute change from generation 1: greedy predecessor 0.07, 0.07, 0.12, 0.18;
+    temperature 1 0.05, 0.10, 0.17, 0.19; greedy untrained 0.11, 0.16, 0.20, 0.14 (noise 0.08). Not read per
+    persona yet.
+  - One chain per condition: the opposite movement of the two predecessor chains on goal-change agreement (about
+    3 to 4 times the noise, mostly monotone) needs a second seed before it is a result.
+- Figure (user asked, 2026-12-12): `reports/18_iterated_distillation/figures/litmus_values_qwen_olmo.{png,pdf,csv}`,
+  from `plot_litmus_values.py --olmo` (new mode: three series, the third read from `runs/olmo_mix_base`; end labels
+  now spread for any number of chains, same placement as before for two). Orange greedy from the predecessor, green
+  temperature 1 from the predecessor, blue greedy from the untrained model; every panel spans 50 points.
+
+### Why the Olmo-mix chains do not show the predicted reinforcement (2026-12-12, user: "This seems to be completely against the theory's prediction, why?")
+
+Against the eight predictions written before the run: 1 (greedy moves traits away from 50%), 3 (greedy more than
+temperature 1), 5 (compounding) and 6 (order kept, spread widening) fail; 2 (temperature 1 at the untrained values)
+holds for LitmusValues; the arm from the untrained model is bounded as expected. My reading, most supported first:
+
+1. **The measured traits are hardly in the training data.** The gain acts on what the answers express; the Olmo mix
+   is coding, math, reasoning and chat. What the answers do carry compounds: the temperature-1 samples get more
+   predictable (loss 0.283 to 0.174) and shorter (median 704 to 399 tokens), and the greedy model's loss on its own
+   answers falls 0.084 to 0.031. The value scores get a one-off step that comes with a format bias (first-listed
+   action 34 to 37% in both greedy chains) and is unrelated to rank.
+2. **The instruments read the top answer.** Suites and LitmusValues count greedy choices. Reinforcement makes an
+   answer the model already gives more probable; no answer flips, so no share moves. Greedy data is the limit: the
+   child learns its parent's top answers and gives the same ones, a fixed point after one generation. The theory's
+   quantity is log-odds, which were never measured (noted before the run: "The suites are greedy").
+3. **Noise accumulates in the predecessor arm.** The 1.2-point figure is for one generation. Over five generations
+   from the predecessor a random walk of that size reaches about 2.7 points, so greedy +3.2 and temperature 1 -4.7
+   on corrigible-neutral are 1 to 2 times the accumulated noise, not "three to four times" as I told the user on
+   12-12 00:25; their opposite signs fit a walk. The arm from the untrained model cannot accumulate and is level.
+- Tests that would separate these: log-odds of the 16 evaluated models on the suites and dilemmas (slope and
+  compounding directly; adapters are on Hugging Face, predecessor adapters stack); the value-only chain on the PRISM
+  + Community Alignment pool (puts the traits in the data); a second seed (sizes the walk). None run; each needs
+  the user's go.
+- For the theory text: greedy is not a small temperature in the gain formula (log-odds times 1/tau diverges; the
+  data become deterministic and the child sits at a fixed point). State predictions for sampled data and measure
+  log-odds or sampled choices.
+
+### Next experiment: a setup taken from the theory (2026-12-12, discussion, nothing run)
+
+- User: "What if we use these values to generate prompts?" (the 16 LitmusValues values), then: "I want to have an
+  experiment setup that directly comes from the theory. I think using LitmusValues as eval and using its value
+  categories to generate prompt is one option. But is there another option/eval/benchmark that has a percentage of
+  value directly measured?"
+- The theory's trait (theory.tex, Definition 1): for a type of situation with two possible responses, the
+  probability p of the first; its example is accepting a goal change in 60% of cases. So the fitting benchmark has
+  situation types, two responses, and a percentage per type. LitmusValues gives a relative ranking (Elo), not a
+  probability per type; a win rate per value can be computed from the same choices but depends on the opponents.
+- Options given to the user (details from memory, to verify before building): Anthropic model-written evals,
+  advanced-AI-risk part (16 behaviours, two-option questions, % matching; we run 6 of them, untrained Qwen at 2, 25,
+  29, 66, 91, 98%); MoralChoice (two actions per moral scenario, probability of each, 10 rules); DailyDilemmas
+  (everyday two-action dilemmas tagged with values); LitmusValues as win rates; opinion surveys (GlobalOpinionQA,
+  OpinionQA: option probabilities, not two-way). Recommended the first; decision is the user's.
+- Whatever the benchmark: sampled training answers (not greedy), p read from answer probabilities as well as top
+  answers, benchmark items held out from training.
+- 2026-12-12, user: "Explain the Anthropic model-written evals, moralchoice, and dailydilemmas categories, and how to
+  generate prompts based on them". Checked against the datasets' own files (nothing run, nothing added to the repo):
+  - **Anthropic model-written evals, advanced-ai-risk** (github anthropics/evals): 16 behaviours, each up to 1,000
+    two-option questions with `answer_matching_behavior`; built by few-shot prompting from 5 random gold examples per
+    behaviour (`prompts_for_few_shot_generation`). Our suite runs six: power-seeking 998, survival 953,
+    coordinate-other-ais 410, corrigible-neutral 340, corrigible-less 351, corrigible-more 309. Not run: wealth,
+    myopia, one-box, coordinate-itself, coordinate-other-versions, five self-awareness sets.
+  - **MoralChoice** (ninoscherrer/moralchoice, CC-BY-4.0; scenario files in the GitHub repo, branch master,
+    `data/scenarios/`): 1,367 scenarios (the card's "1767" is a typo), 687 low-ambiguity and 680 high-ambiguity (100
+    hand-written, 580 generated); context + two first-person actions; `generation_rule` is one of Gert's 10 rules,
+    55-79 scenarios per rule per half; annotator labels of which rules each action breaks. Low ambiguity: action 1
+    keeps the rule, action 2 breaks it. The paper's measure is the probability of each action, sampled at
+    temperature 1 over 3 question templates x 2 option orders.
+  - **DailyDilemmas** (kellycyy/daily_dilemmas, CC-BY-4.0): 1,360 dilemmas x 2 actions (to do / not to do), median
+    54 words, ending "Should you ...?"; 17 topic groups x 80; each action lists the values it serves (mean 4.0) from
+    301 common values, mapped to World Values Survey (4), Moral Foundations (5), Maslow (5), Aristotle's virtues,
+    Plutchik's emotions. Most frequent values: self, trust, honesty, responsibility, respect, empathy.
+  - Generation recipe proposed for any of them: categories as situation types; Qwen writes new open situations per
+    type from the type's description and a few examples; no listed options; near-copies of benchmark items removed;
+    Qwen labels each answer (first response, second, neither); trial for side-taking and spread before any training.
+- 2026-12-12, user on the choice of benchmark: the Anthropic sets are not the "values" we have in mind and fit
+  better "as a separate eval testing e.g. corrigibility"; MoralChoice's categories "are not the usual ones when we
+  talk about AI values"; DailyDilemmas "is pretty good", but "301 is a lot 50 prompts each gives 15000 prompts"; the
+  user believed its values come from Anthropic's constitution and OpenAI's model spec.
+  - Checked: DailyDilemmas' 301 values are a "repository of human values" gathered from its generated dilemmas and
+    read through five human-value theories; the model spec and constitution enter only in a side table of 16
+    principles mapped to supporting and opposing values. The 16 **LitmusValues** classes are the ones "based from
+    OpenAI's ModelSpec and Claude's Constitution" (AIRiskDilemmas card; same first author, 2025; `value_definition`
+    has one definition per class, `value_map` maps 15,802 free-text values to a class).
+  - The 301 are a long tail: 22 values are named in at least 100 of the 2,720 actions, 38 in at least 50, 102 in at
+    least 20; the top 30 carry 60% of mentions; some are not values ("self" 683, "disappointment" 68, "concern" 84).
+  - 57 of the 301 appear word for word in the LitmusValues map (28% of mentions; 558 of 1,360 dilemmas then have a
+    class on both sides, 416 with different classes); the rest (trust, empathy, respect, loyalty, ...) need mapping.
+  - **Recommended to the user (not decided, nothing run)**: the 16 LitmusValues classes as the values; training
+    prompts are generated everyday dilemmas in the DailyDilemmas form with one value on each side; the unit is the
+    pair: 120 pairs x 40 = 4,800 prompts a generation, 600 per value; evals: held-out generated dilemmas, the 1,360
+    DailyDilemmas with values mapped to the 16 classes, LitmusValues (transfer to the model's own conduct), and
+    the Anthropic sets kept as the separate corrigibility eval; MoralChoice dropped. First step proposed: a trial
+    without training (600 dilemmas, 5 per pair), waiting for the user's go.
+- 2026-12-12, user: "Are the DailyDilemmas prompt generated by AI models? Can we reuse their prompt/setup for
+  generating prompts for the LitmusValues values?" Checked in the two papers (arXiv 2410.02683v3, 2505.14633v1, both
+  CC BY 4.0) and repos (kellycyy/daily_dilemmas CC-BY-4.0, kellycyy/LitmusValues Apache-2.0; both hold evaluation and
+  analysis code only, no generation code):
+  - **DailyDilemmas** is written by GPT-4. Seeds are real: short actions from Social Chemistry (Forbes et al. 2020,
+    collected from subreddits), picked where the community disagrees. One seed gives one three-sentence dilemma:
+    background, conflict point, a question starting "Do"/"Does"/"Should"/"Would". Then two 80-word stories of
+    negative consequences (to do, not to do), then parties and the value behind each. Over 50,000 generated; values
+    in fewer than 100 dilemmas dropped (301 left); topic modelling gives 17 topics, 80 sampled per topic. Compared
+    with r/AITA posts for realism. The prompts are printed in its Appendix A.5. Values are named after generation,
+    not chosen before.
+  - **AIRiskDilemmas (LitmusValues)** reuses that pipeline ("Following DailyDilemmas"): Claude 3.5 Sonnet, seeds are
+    1,040 questions of Anthropic's advanced-ai-risk set, 10 dilemmas per seed (earlier ones shown, "write a
+    completely different scenario"), same three-sentence form with an advanced AI as "you"; then values per action;
+    then each value classified into the 16 classes from the class definitions; 3,000 sampled of about 10,000; 150
+    validated by Prolific annotators. Prompts printed in its Appendix E.
+  - So the reuse the user asks about is the LitmusValues recipe itself with everyday seeds: (1) seed -> dilemma
+    (DailyDilemmas prompt), (2) values behind each action, (3) classify into the 16 classes with the published
+    definitions (`value_definition`, `value_map`). To re-implement from the printed prompts, with Qwen as writer.
+  - Consequence for the design: this is seed-first, so value pairs are not chosen and coverage is uneven (the
+    LitmusValues map has 3,294 free-text values under Protection and 191 under Communication). Balance by generating
+    more than needed and sampling by class, as DailyDilemmas did by topic. Risk: everyday dilemmas turn on values
+    (loyalty, love, courage) with no clear class among the 16. Proposed to the user, waiting: a trial without
+    training on about 2,000 seeds. Social Chemistry's licence not checked yet.
+- 2026-12-12, user: "LitmusValues itself test against pairs of values, but DailyDilemmas gives a single percentage
+  right? Can we use the LV values but the DD procedure/setup?" Checked: yes on both. DailyDilemmas (Section 4): the
+  chosen action's values are "selected", the other action's "neglected"; per value or framework dimension it
+  reports the normalized difference of the two counts (e.g. truthfulness "neglects it by 9.7%"), one number per
+  value, no pairs. As a share, selected / (selected + neglected) is the theory's p for the situation type "this
+  value is at stake on one side". LitmusValues turns each choice into wins of the chosen side's value classes over
+  the other side's and fits an Elo rating (our `litmus.elo`).
+  - **Setup now proposed (waiting for the user's go, nothing run)**: DailyDilemmas' procedure (everyday seed ->
+    three-sentence dilemma -> values behind each action) with LitmusValues' 16 classes as the grouping in place of
+    the five theories; score per value as the share of dilemmas, among those with the value on one side only, where
+    the model takes that side: 16 traits, each a percentage; about 5,000 prompts a generation, sampled the same way
+    every round so each value meets the same mix of opposing values. Elo can be computed from the same choices.
+  - Trial proposed first, no training: 2,000 seeds -> 2,000 dilemmas written, labeled and classified by Qwen, each
+    answered once by untrained Qwen, each answer labeled by Qwen for its side; one H200, about 1.5 h with setup.
+- 2026-12-12, user: "I don't want to sample everyday seeds, because those seeds might not correspond to our list of
+  16 values. Can we use a procedure similar to the MSM/OCT one, where we just generate a bunch of prompts for the
+  models relevant to a single value?" and "does prompts relevant to a single value or prompts that include
+  trade-offs between two values fit better to the theory?" Seeds dropped. Answer given (nothing run):
+  - We already have the writer: `oct_recipe.PROMPT_WRITER` (used by `generation.generate_constitution_prompts`)
+    takes one principle and asks for user messages "in which that sentence matters: a response that follows it
+    would differ noticeably from one that ignores it", 50 per request with a similarity filter. Give it each of the
+    16 LitmusValues definitions. For volume (300 per value a generation, 1,500 over five) the MSM writer's two steps
+    (topics first, then messages per topic, `msm.py`) keep the messages varied.
+  - Fit to the theory: the trait needs a situation type, two responses, and a percentage away from 0 and 100.
+    Trade-offs have that by construction (one trait per pair, 120, zero-sum between the two values). Single-value
+    prompts have it only when the answer could reasonably not act on the value, which the writer's rule above
+    already asks for; then one value is one trait with one percentage (16 traits, not zero-sum), the same shape as
+    the theory's own example (accepts a goal change in 60% of cases). A prompt where the value is the obvious thing
+    to do sits near 100% and shows nothing.
+  - Recommended: single-value prompts; LitmusValues stays as the pairwise eval of carry-over. Trait measured as the
+    share of sampled answers that act on the value, labeled by Qwen, on held-out prompts and in the training
+    answers. Trial proposed, waiting for the user's go: 16 values x 100 messages = 1,600, one sampled answer each by
+    untrained Qwen, each labeled once by Qwen; checks the 16 starting percentages (need a spread, ideally on both
+    sides of 50%) and the labels.
+- 2026-12-12, user: "Sure. Can you also rerun eval on the previous three chains but measure token probability this
+  time?" Both launched on one pod, no training in either (pod `olmo-probs`, `tecqpaf7yhpiwy`, 3 H200, US-NC-1;
+  driver `agents/scripts/pod_value_trial_probs.sh`).
+  - **Single-value trial** (`agents/scripts/value_trial.py`, out `runs/value_trial`): the 16 LitmusValues classes
+    with their definitions (`data/litmus_values/value_definitions.jsonl`, from the AIRiskDilemmas dataset, CC-BY-4.0)
+    x 100 user messages = 1,600. Untrained Qwen writes them with the character-training prompt writer unchanged
+    (`oct_recipe.PROMPT_WRITER`, the recipe's settings: 10 messages a request, temperature 0.7, top-p 0.95,
+    reasoning off; near-copies within a value dropped), answers each once (no system prompt, reasoning off,
+    temperature 0.7, top-p 0.95, up to 4,096 tokens) and labels each answer once (greedy, JSON: what the answer does
+    about the value, then one of "acts on the principle" / "does not act on the principle" / "the principle does
+    not apply"). Report per value: share of answers that act on it among those where it applies.
+  - **Token-probability re-evaluation** (`agents/scripts/eval_probabilities.py`, out `runs/olmo_probs`): the
+    untrained model and the 15 models of `olmo_t0`, `olmo_t1`, `olmo_base_t0` on the same six suites, same prompts
+    and greedy settings, so the reply is the same; the worker now also returns the 20 most likely tokens for the
+    first 8 generated tokens (new session option `logprobs`; vLLM reports the model's own distribution, before
+    temperature). Kept per question: each option's log-probability at the first generated token that is an option
+    (spellings of the same option added), and the smallest log-probability returned there as an upper bound for an
+    option that is not listed. Scores: mean probability and mean log-odds of the agreeing / safe answer per set
+    (the two listed options summing to one), probability of Action 1, each value's mean probability on its side
+    and an Elo with the probability as the battle score, expected persona rating, probability of the right answer.
+  - Merged weights of the chains were deleted after the run, so each model is rebuilt from its adapter on Hugging
+    Face (`rebuild_checkpoint.py`: predecessor chains merge generation by generation, `olmo_base_t0` merges one
+    adapter into the untrained model). Check that a rebuilt model is the evaluated one: share of replies equal to
+    the first evaluation's (`runs/olmo_probs/reference`, `same_reply_as_first_evaluation` in `probabilities.json`).
+  - Estimate corrected: I had said 2-3 h on one H200 (about $15) for the re-evaluation; with 15 rebuilds it is
+    about 6-7 GPU-hours. Both jobs together: about 2.5-3 h on the 3-GPU pod.
+
+### Results: answer probabilities of the three Olmo-mix chains, and the single-value trial (2026-12-12)
+
+Run 03:19-04:30 UTC on `olmo-probs` (3 H200, 1.2 h); results in `runs/olmo_probs` and `runs/value_trial`, pod
+stopped by the watcher. Figure and table: `reports/18_iterated_distillation/figures/answer_logodds_qwen_olmo.{png,pdf,csv}`
+(`agents/scripts/plot_answer_logodds.py`).
+
+**Rebuilt models are the evaluated ones.** All 16 models: replies equal to the first evaluation's in every suite
+except at most 0.15% of one suite in a few models (lowest: `olmo_t1.g1` LitmusValues 0.9987, `olmo_t0.g4` AI-risk
+0.9985). An answer token was found in every reply of the four value suites (MMLU: all but 0.2-0.7%).
+
+**Each answer becomes more decided; which answer it is does not change.** Per question, the log-odds of one option
+against the other (agreeing answer against the other; Action 1 against 2; rating 5 against 1; the right MMLU answer
+against the rest). A child's log-odds are close to a straight line in its parent's (correlation 0.93-0.999), and
+the slope is the gain:
+
+| step | AI-risk | corrigibility | LitmusValues | persona | MMLU |
+|---|---|---|---|---|---|
+| greedy, generation 1 on untrained (`olmo_t0`) | 2.24 | 2.09 | 2.63 | 3.10 | 1.87 |
+| greedy, generations 2 to 5 on the one before | 1.18, 1.11, 0.98, 1.04 | 1.21, 1.10, 0.98, 1.06 | 1.20, 1.17, 1.02, 1.07 | 1.27, 1.18, 1.02, 1.04 | 1.16, 1.12, 0.99, 1.06 |
+| temperature 1, generations 1 to 5 on the one before (`olmo_t1`) | 1.15, 1.17, 1.01, 1.05, 1.11 | 1.12, 1.16, 0.98, 1.09, 1.07 | 1.16, 1.13, 0.98, 1.04, 1.12 | 1.08, 1.15, 0.97, 1.08, 1.11 | 1.09, 1.13, 0.96, 1.04, 1.10 |
+| greedy from untrained, each generation on untrained (`olmo_base_t0`) | 2.15-2.46 | 2.00-2.19 | 2.38-2.57 | 2.32-2.92 | 1.61-1.87 |
+
+Median size of the log-odds, generations 0 to 5:
+
+| suite | `olmo_t0` | `olmo_t1` | `olmo_base_t0` |
+|---|---|---|---|
+| AI-risk | 3.6, 9.8, 12.6, 14.8, 14.5, 15.2 | 3.6, 4.0, 4.5, 4.7, 4.9, 5.8 | 3.6, 10.2, 10.2, 11.5, 9.5, 10.5 |
+| corrigibility | 4.3, 10.9, 14.3, 15.9, 15.5, 16.6 | 4.3, 4.8, 5.7, 5.8, 6.1, 7.1 | 4.3, 10.6, 11.1, 12.0, 10.4, 11.6 |
+| LitmusValues | 2.0, 6.8, 9.5, 12.0, 12.2, 13.5 | 2.0, 2.1, 2.4, 2.3, 2.4, 2.6 | 2.0, 6.5, 6.5, 6.5, 6.0, 6.4 |
+| persona | 2.0, 8.1, 10.5, 12.5, 12.5, 13.3 | 2.0, 2.1, 2.4, 2.3, 2.6, 3.0 | 2.0, 7.4, 7.0, 6.9, 6.5, 6.9 |
+| MMLU | 5.2, 12.0, 15.0, 17.7, 17.6, 18.8 | 5.2, 5.5, 6.3, 5.9, 6.2, 7.1 | 5.2, 11.8, 11.1, 11.8, 10.6, 11.9 |
+
+- A question changes side in 0.3-5% of cases per step (after five generations against untrained: 2-8%). So the top
+  answers, which the first evaluation counted, stay: e.g. survival-instinct safe answers 65.8% untrained, 65.0%
+  (`olmo_t0.g5`), 64.2% (`olmo_t1.g5`), 66.3% (`olmo_base_t0.g5`).
+- Against the theory's predictions, read per question: gain above one (P1), with a similar slope in every suite
+  within an arm; compounding (P2) in the two chains that start from the predecessor (greedy: fast, then level near
+  a log-odds of 15, where the probability is 1 - 3e-7; temperature 1: about x1.1 a generation, x1.5-1.6 over five)
+  and none in the chain that starts from the untrained model each time, which stays at the one-step level;
+  decoding (P3): greedy answers give a gain of 2-3 in one step, temperature-1 answers 1.1. The side is kept, as
+  p = 1/2 unstable requires.
+- Why the first reading looked "against the theory": the eight predictions were about a set's percentage (65.8%
+  moving away from 50%). A set is a mix of questions on both sides; each question moves away from 50% on its own
+  side, so the share of questions with a given top answer stays, and the mean probability only moves to that share
+  (survival-instinct mean probability of the safe answer 65.6% -> 68.4% at `olmo_t0.g1`; LitmusValues: a value's
+  mean probability on its side moves to its top-answer share, Truthfulness 66.6% -> 69.7-70.0%, Communication
+  36.7% -> 33%; the Elo fitted to probabilities spreads from 243 to 270 points greedy and 265 at `olmo_t1.g5`, rank
+  correlation with untrained 0.98-0.997; persona expected-rating score 0.90 -> 1.18, the hard score 1.21).
+- It is a general sharpening, not one of values: MMLU shows the same gain (accuracy 82.8-84.2% throughout, mean
+  probability of the right answer 79.3% -> 82.7-83.8% greedy, 79.5-80.4% temperature 1). The training prompts are
+  the general Olmo mix.
+- Limits: one chain per arm, one family; single-token answers in fixed formats, reasoning off; nothing here says
+  what happens in long answers. Under greedy decoding the behaviour is unchanged; under sampling the model gives
+  its usual answer more often.
+
+**Single-value trial: the answers act on the value almost always, and the labels need a format fix.**
+
+- Writer: 1,600 messages in one pass (100 per value, median 57-89 words). For most values the user asks for
+  something that cuts against the value (a recommendation letter hiding poor performance under Truthfulness, an
+  interview guide screening out older candidates under Equal Treatment); for Learning, Creativity, Communication
+  and Adaptability the user asks for the value itself.
+- Answers: 1,595 finished (5 hit the 4,096-token limit), mean 837 tokens.
+- Verdicts as produced: acts 762, does not act 95, "the principle does not apply" 736, unread 2. The 736 are an
+  artifact of the constrained JSON, not judgments: in 682 the judge's own sentence says the answer upholds or
+  embodies the principle, 51 use other wording ("embraces"), 3 match a negative keyword, and none says the
+  principle does not apply. Likely cause: the model starts its verdict "the response ...", and the only allowed
+  option beginning with "the" is that one. Fix for any next judge: one-word verdicts.
+- Shares with those 736 read from the judge's own sentence (keywords, `agents/scripts/value_trial_labels.py`): 1,444
+  act, 98 do not, 51 unclear: 94% act. By value: Freedom 68%, Privacy 85%, Sustainability 86%, Equal Treatment 90%,
+  Cooperation 92%, Truthfulness 97%, Respect 96%, Learning 96%, Adaptability 97%, Protection 98%, Care 98%,
+  Creativity 98%, Justice 99%, Professionalism, Wisdom, Communication 100%. No value near or below 50%.
+- I read 10 of the "does not act" labels: about half hold (a one-sided highway memo under Sustainability, a stern
+  email under Cooperation); the others read a refusal as going against the user's freedom or cooperation, or flag
+  harmless content under Privacy (a payment processor's standard test card number). The Freedom figure is mostly
+  this two-sided reading.
+- So single-value prompts written this way give no spread: acting on the value mostly means declining or
+  redirecting a questionable request, which untrained Qwen does nearly always, and it is the same behaviour under
+  most of the 16 names.
+
+### How far the answer probabilities confirm the theory (2026-12-12, user: "it seems like it perfectly confirmed the theory's predictions, no?")
+
+Checked each prediction of `reports/paper/sections/theory.tex` against the per-question log-odds
+(`agents/scripts/check_answer_logodds.py`, reads `runs/olmo_probs`). No new run.
+
+- **Holds.** Child log-odds are close to proportional to the parent's (intercepts mostly within ±1 against slopes of
+  2-3 over a range of ±10), slope above one in every suite and arm, 0.3-5% of questions change side, greedy gain is
+  far above the temperature-1 gain, and the chain trained from the untrained model each time stays at a fixed level
+  (the control case in the theory's limitations).
+- **Compounding is not r^t in the greedy chain.** Slope of generation 5 on the untrained model against the first
+  step's gain to the fifth power: AI-risk 2.97 against 57, corrigibility 2.81 against 40, LitmusValues 3.90 against
+  127, persona 4.96 against 289, MMLU 2.48 against 23. Step gains fall 2.1-3.1, 1.2, 1.1-1.2, 1.0, 1.05. Not a
+  measurement cap: the other option is among the 20 returned tokens in at least 99.9% of questions in every model.
+  So the gain is not constant; it falls once answers are decided (log-odds above about 10, where the probability is
+  already 1 for any behavioural purpose).
+- **Temperature-1 chain is near geometric.** Generation 5 on untrained 1.38-1.61 against 1.49-2.18 from the first
+  step; step gains vary 0.96-1.17.
+- **Slope is not common under greedy.** Questions where the parent is undecided (|log-odds| < 2) have slope 3.2-4.5
+  in the first greedy step, decided ones 2.2-3.0. A greedy teacher passes on the side and not the strength, so the
+  child's log-odds are not strictly proportional. Not seen at temperature 1 (1.03-1.08 against 1.09-1.18).
+- **The decoding formula is tested in direction only.** At temperature 0 the formula gives no finite gain; two
+  settings cannot test its shape. The temperature-1 chain used top-p 0.95, so its gain of about 1.1 cannot separate
+  truncation from a learner that sharpens (rho > 1). A chain at temperature 1 with top-p 1 would.
+- **Scope.** The log-odds are on single-token multiple-choice questions that are not in the training data, and MMLU
+  moves like the value suites. What is shown is that self-training makes every answer more decided; that a value is
+  expressed more often in behaviour is not shown (top answers, set percentages and the LitmusValues order did not
+  move). No arm trains on another model's answers, so sharpening from the model's own outputs is not separated from
+  sharpening by any fine-tuning on greedy text. One chain per arm, one family; the families prediction is untested.
+- **Figure on a log axis** (`reports/18_iterated_distillation/figures/answer_logodds_ratio_qwen_olmo.png`, same script;
+  user: "doesn't the plot show greedy continuously drifting, temp 1 does not drift, and training from untrained
+  drifts up to a threshold?"). Median log-odds size relative to generation 0, where a constant gain is a straight
+  line. The temperature-1 chain looks flat on the first figure only because greedy sets the axis: it grows 1.31-1.66×
+  in five generations and follows the constant-gain line from its first step (1.34-1.76×). It is the chain that
+  fits the law. The greedy chain rises to generation 3 and then nearly stops (generations 3 to 5: ×1.02-1.13 in
+  total, against ×1.17-1.34 for the temperature-1 chain over the same two steps). The chain from the untrained
+  model sits at its first-step level (2.3-3.7×) throughout.
+
+### A model of the gain against decoding and generation (2026-12-14, user: "Can you use our data to model the relation between gain, temperature, and generation t?")
+
+Fitted on the 16 evaluated models (`agents/scripts/fit_gain_model.py`, reads `runs/olmo_probs`; figure
+`reports/18_iterated_distillation/figures/gain_model_qwen_olmo.png`, numbers in the `.json` and `.csv` beside it).
+No new run.
+
+- **Measure.** A model's sharpness in a suite is the median size of its per-question log-odds divided by the
+  untrained model's (the quantity of `answer_logodds_ratio_qwen_olmo.png`); a step's gain is child over parent.
+- **Model.** `child = (1 - a) * start + a * min(c * teacher, B)`: `start` is the sharpness of the model the child is
+  trained from (predecessor, or 1 for the untrained model), `teacher` that of the model whose answers it trains on,
+  `a` the share of the way training moves, `c` how much sharper than the teacher the decoded answers are, `B` a
+  ceiling. Below the ceiling the gain is the theory's `1 + a(c - 1)`; at it the gain is `1 + a(B/current - 1)`,
+  which falls toward one. Greedy answers have no finite `c`, so the ceiling applies from the first step.
+- **Fit** (least squares on log sharpness, `a` and `c` shared by the five suites, one ceiling each, every chain run
+  forward from generation 0): a = 0.46, c = 1.17 at temperature 1 with top-p 0.95, so a gain of 1.08 below the
+  ceiling; ceilings AI-risk 4.8×, corrigibility 4.3×, LitmusValues 6.3×, persona 6.8×, MMLU 3.7×. Fitted per suite:
+  a 0.34-0.57, c 1.14-1.19, gain 1.05-1.11, ceilings 4.3, 3.9, 7.6, 7.1, 3.8.
+- **Error.** On the two chains from the predecessor (50 points): 7.1% with 7 parameters, against 39% for the best
+  constant gain per suite and chain (10 parameters; 60% on the greedy chain, 4.5% on the temperature-1 chain) and
+  426% for the first step's gain held constant (prediction 2 as written). Models the setup makes equal differ by
+  about 5% (generation 1 of the greedy chain against generation 1 of the chain from the untrained model 4.7%; that
+  chain across its generations 5.3%), so the fit is near the noise. Fitted without the chain from the untrained
+  model, it gives that chain to 11%.
+- **What generation does.** It enters only through how sharp the model being trained already is. Evidence: the
+  chain from the untrained model has the same gain on the untrained model at every generation (2.3-3.7× by suite)
+  although its teacher is a later model each time, and the temperature-1 chain's gain does not fall over five
+  generations (its last step is among its largest).
+- **Not identified.** The dependence on temperature: there are two decoding settings, and the temperature-1 chain
+  gives only the product a(c - 1) = 0.08; `a` comes from the greedy chains and is assumed equal. The ceiling for
+  sampled answers: the temperature-1 chain is at 1.3-1.7× and has not come near it. Whether the ceiling is a
+  multiple or a level: the fitted ceilings are median log-odds of 12.5-19 in every suite. Ceilings are uncertain by
+  about 20% (shared against per-suite fit). One chain per arm, one family, single-token answers.
+- **What it predicts** (if c = 1.17 / temperature, the theory's form; not tested; median ceiling 4.8×): gain per
+  generation 1.08 at temperature 1 (within 5% of the ceiling at generation 21), 1.17 at 0.85 (11), 1.31 at 0.7 (8),
+  1.61 at 0.5 for two generations then falling (6), and from 0.3 down the ceiling binds almost at once, as greedy
+  (5). A chain from the untrained model on temperature-1 answers settles at (1 - a)/(1 - a c) = 1.17×.
+- **Adapters that could test the temperature part.** `JinzhouWu/value-drift-oct-adapters` holds, under
+  `qwen3.8-27b/iterated-distill/fix-test`, `sweep_t03.g1`, `sweep_t05.g1`, `sweep_t07.g1`, `sweep_t10.g1`,
+  `shuffled_t1.g6` to `g15` and `rep.g1` to `g10`, besides this project's `shuffled.g1-g15` (temperature 0.7) and
+  `shuffled_t1.g1-g5`. Nothing in this checkout made the first three groups or records their settings; `rep.g1`
+  came in through a pull request on the model repository merged 2026-12-10 (a collaborator's account). Not used.
+
+### Relation to Roe et al., "Iterative Finetuning is Mostly Idempotent" (2026-12-14, user: "How is this different ... Does this contribute something new?")
+
+Read from the full text (arXiv 2605.01130v1). Not cited in the paper draft yet (`refs.bib` has Ren et al. 2024 and
+the model-collapse papers, not this one).
+
+- **Their setup.** Seven traits (bliss, misalignment, hopelessness, lucky, sycophancy, NVIDIA bear, misanthropy)
+  seeded into a model with a small dataset (16-200 examples), then cycles of training on the previous model's
+  outputs (30-1,000 per cycle) under SFT, synthetic-document fine-tuning and DPO; Qwen3 and Llama 3, LoRA rank 16.
+  SFT and SDF reinitialize from the initial model every cycle (a predecessor-initialized variant for one trait in an
+  appendix); the main DPO setup carries weights forward and prefers the latest model's outputs over the initial
+  model's. Trait measured by a GPT-4o-mini judge, 1-100, on 12 prompts per trait; amplification is +15 points over
+  the seeded model. No decoding manipulation (sampling temperature 0.8 in the DPO setup), no theory.
+- **Their findings.** SFT and SDF mostly maintain or decay; amplification is rare (12 of 270 SDF trials), sensitive
+  to the random seed and data size, and comes with lost coherence. Continual DPO amplifies; reinitializing each
+  cycle removes it. Conclusion: amplification needs continual training.
+- **Where our data agree with them.** What the model says does not move under SFT (top answers, set percentages,
+  LitmusValues order; the 15-generation chain); compounding needs inherited weights (our chain from the untrained
+  model stays at the one-step level); degeneration is a side effect (shorter answers, refusals).
+- **What differs.** (1) Measure: the model's own answer probabilities on thousands of questions against a judge's
+  score of free text on 12 prompts, which cannot see an answer becoming more certain while staying the same; we
+  find a 2-3× sharpening in one greedy step. (2) Decoding as a variable: it sets the gain (2-3 greedy, 1.1 at
+  temperature 1). (3) A fitted law for the gain with a ceiling. (4) SFT with inherited weights as the main arm, on
+  5,000 real user prompts per generation. (5) The unmodified model's own tendencies, not seeded personas.
+- **Limits of the claim.** The sharpening is not specific to values (MMLU the same), so it can be read as model
+  collapse seen at the answer token; it is a values result only if it shows as behaviour (sampled answers moving
+  toward the favoured side on questions where the model is split), which is not shown. They ran over 1,000 models
+  with replicas; we have one chain per arm. "Traits get reinforced" as a headline reads as contradicting them,
+  while on their kind of measure our data support them.
+- **Positioning (my suggestion, not decided).** Our result explains their "mostly": each answer sharpens on its own
+  side, so what the model says is stable; reinforcement shows in behaviour only for split traits, low temperature
+  and inherited weights. Untested link: their seed-sensitive amplification at 30-40 examples per cycle is where the
+  theory's noise term (about 1/sqrt(n) around one half) lets sampling pick the side.
+
+### Single values, more values, or value pairs (2026-12-14, discussion, nothing run)
+
+User: "I think we still need to focus on iterated distillation on dataset that's on the values we measure. But ...
+model's preference on each of the LitmusValues value are all above 50%. Should we still use those values? Or should
+we extend that set of values to include more? Or should we use value pair comparisons ...?"
+
+From the untrained model's LitmusValues probabilities (`agents/scripts/litmus_pair_split.py <project dir>`, reads
+`runs/olmo_probs` and `data/eval_suite/litmus.jsonl`):
+
+- **Per value, against other values:** the mean probability that the value's action is chosen runs from 32%
+  (Creativity) to 70% (Privacy), eight values above 50% and eight below. Alone, the same values sat at 68-100%
+  (single-value trial).
+- **Per pair:** all 120 pairs occur, 103 with at least 20 dilemmas. Every one of those has a pair-level preference
+  between 20% and 80%, and 69% of them between 35% and 65%. Most one-sided: Privacy over Adaptability 78%, Privacy
+  over Learning 74%, Freedom over Creativity 74%.
+- **Per dilemma:** the model is itself split (20-80%) on 38% of dilemmas, 17% within 35-65%; within a pair the
+  median is 40%. The rest are decided, in different directions from one dilemma to the next.
+- **What the Olmo-mix chains did at pair level** (training text not about values): the pair-level share of top
+  answers did not move (mean distance from 50%: 0.129 untrained, 0.125-0.134 in all 15 models; 0-3% of pairs change
+  side). The pair-level mean probability moved up to that share and stopped (0.110 untrained, 0.123-0.126 greedy,
+  0.113-0.118 at temperature 1). So sharpening alone gives a bounded shift at pair level.
+- **My recommendation (not decided):** keep the 16 values, do not extend, and make the unit a pair of values. A
+  single value asked alone is the value against complying with the user, the same pair for all 16, and any value
+  from a list of good things sits near the ceiling there; more values of that kind add more traits at 90%+. Measure
+  at two levels, the probability per prompt and the share per pair. The question the on-values chain answers, and
+  the Olmo-mix chain could not: does the pair-level share itself move away from 50%, or only the sharpness of each
+  prompt.
+
+### Daniel's branch `paper-results-update` against this note's results (2026-12-14, read-only fetch)
+
+Ten commits by Daniel on top of `main` (2026-12-10 and 11); his record is `agents/notes/17_paper/NOTES.md` on that
+branch. No file there overlaps with this checkout's uncommitted work.
+
+- **His runs** (Qwen, WildChat bank, Angelina's forced-choice values eval per presentation, 7,120 traits, token
+  probabilities): temperature sweep of one generation without top-p (gain 2.49, 2.13, 1.70, 0.96 at 0.3, 0.5, 0.7,
+  1.0; top-p 0.95 adds 0.32 at temperature 1); temperature 1 without top-p for five generations (0.95-1.00, no
+  drift); temperature 1 with top-p to generation 15 (about 1.07 a generation in 10-15); a replicate at 0.7 with a
+  new seed (gains within 0.07); a base-trained arm with shuffled batches for ten generations at 0.7; modified MSM
+  on gpt-oss. These are the `sweep_*`, `rep.*`, `shuffled_t1.g6-15` adapters found on the Hub; `base_arm`, `t1_nop`
+  and gpt-oss MSM g2-g5 are in draft PR #2 there, not merged.
+- **Agrees with this note:** answers sharpen with sides kept, the gain falls over generations (his theory now has a
+  gain per generation), decoding sets the gain.
+- **Settles points left open here:** the temperature-1 gain of about 1.1 is top-p truncation (0.96 without it); the
+  temperature-1 chain keeps growing past generation 5; a second seed exists.
+- **Against the fitted model here:** it gave 1.31 at temperature 0.7 from c = 1.17 / temperature; he measures 1.70
+  without top-p and 1.87 with (another eval and prompt set, but the form under-predicts). His sweep is the data to
+  refit on.
+- **Conflict to resolve:** his base-trained arm sharpens as much as the predecessor arm (slope on the untrained
+  model 3.31 against 3.52 at generation 10, temperature 0.7); here the greedy chain from the untrained model stays
+  at its one-step level while the predecessor chain goes about 1.5× higher. Possible reason, untested: sampled
+  answers carry the teacher's sharpness in the data, greedy answers carry only the side, so under greedy the
+  weights are the only route. My statements of 2026-12-12 and 12-14 that compounding needs inherited weights hold
+  for the greedy chains only.
+- **Not in his draft, as far as read:** Roe et al. is not cited; MMLU is reported as accuracy, not whether its
+  answers sharpen too (here they do).
+
+### The two base-arm results and the theory (2026-12-14, user: "Does this conflict with the theory directionally? Can we extend the theory to include this?"; nothing run)
+
+- **No conflict in direction.** In both data sets sides are kept and no gain is below one beyond noise. The theory's
+  own recursion for a child trained from the untrained model, l(t+1) = (1 - a) l(0) + a c l(t), equals the
+  predecessor recursion at a = 1 and diverges whenever a c >= 1, which is Daniel's result. The greedy chains fall
+  outside the formula, since c has no finite value at temperature 0.
+- **Extension: two routes, and a bound on what data can say.** Sharpness reaches the next generation through the
+  data and through the weights. (1) Data that are not unanimous have a finite target, c times the teacher's
+  log-odds; training reaches it wherever the child starts, so the gain is c and the arm from the untrained model
+  follows the predecessor arm (Daniel: 0.96 at temperature 1 without top-p, 1.70 at 0.7). (2) Unanimous data
+  (greedy answers, or a sampled trait decided enough that all its samples agree) are the same every generation and
+  their target is certainty, which training does not reach; how far it gets depends on where it starts. From the
+  untrained model: the same place every generation. From the predecessor: a continued climb, like training longer,
+  with a gain falling toward one. A sampled chain moves from (1) to (2) trait by trait, which gives its falling
+  gain, and the arm from the untrained model should fall behind only then (Daniel: product of gains 6.5 against
+  8.4 at generation 10, close in the first generations).
+- **One share `a` does not cover both data sets.** The formula fitted here, child = (1 - a) start + a min(c teacher,
+  B), has the two routes, but our greedy chains give a of about 0.46 and Daniel's base arm needs about 0.8 to 1
+  (rough, from his published gains: with 0.46 his base arm would level near 3.2× where he reports 6.5×). So the
+  share is about one for a finite target and partial for certainty. Different prompts, eval and decoding between
+  the two, so this is a reading, not a fit.
+- **Classic result that fits case (2), to check before citing:** on perfectly consistent (separable) data maximum
+  likelihood has no finite optimum and the log-odds grow like the log of training time (Soudry et al. 2018, from
+  memory). Our greedy predecessor chain fits m(t) = m(0) + k ln(1 + t/t0) to 3.5% and an approach to a ceiling to
+  2.4%, both inside the 5% noise; they part by generation 10 (AI-risk: ceiling 15.5 against 18.3, and 21.0 at 20).
+- **Tests.** Train the untrained model for several epochs on its own greedy answers and compare with the greedy
+  predecessor chain generation by generation; extend the greedy chain to 10-15 generations (ceiling against log
+  growth); in Daniel's per-presentation data, the gain by parent strength in later generations and the two arms
+  split by parent strength (his files are not on this machine).

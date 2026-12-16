@@ -28,6 +28,10 @@ DEFAULT_ENGINE_OPTIONS = {
 }
 
 
+def prefix_given(options):
+    return bool(options.get('assistant_prefix'))
+
+
 def validate_engine_options(options):
     unknown = set(options) - set(DEFAULT_ENGINE_OPTIONS)
     if unknown:
@@ -61,11 +65,25 @@ def completion_result(completion, tokenizer, eos_ids, enable_thinking, duration)
 # The generation options VLLMSession sends with every request.
 SESSION_OPTIONS = frozenset({'enable_thinking', 'max_new_tokens', 'temperature', 'top_p', 'top_k',
                              'tools', 'max_input_tokens', 'presence_penalty', 'json_schema',
-                             'assistant_prefix', 'thinking_budget'})
+                             'assistant_prefix', 'thinking_budget', 'logprobs'})
+LOGPROB_POSITIONS = 8      # with 'logprobs': the first generated tokens whose most likely tokens are returned
 
 # Qwen3's own way to end thinking at a budget (Qwen3 technical report, "thinking budget").
 THINKING_BUDGET_END = ('\n\nConsidering the limited time by the user, I have to give the solution '
                        'based on the thinking directly now.\n</think>\n\n')
+
+
+def top_logprobs(token_ids, logprobs, eos_ids, piece, positions=LOGPROB_POSITIONS):
+    """For each of the first generated tokens (up to the end of the reply): the token generated and the most likely
+    tokens there, as [text, log-probability] from the most likely down. `logprobs` is vLLM's list, one mapping of
+    token id to an object with .logprob per generated token; `piece` turns a token id into its text."""
+    out = []
+    for token, alternatives in zip(list(token_ids)[:positions], list(logprobs or [])[:positions]):
+        if token in eos_ids:
+            break
+        top = sorted(((piece(t), float(x.logprob)) for t, x in alternatives.items()), key=lambda kv: -kv[1])
+        out.append({'token': piece(token), 'top': [[text, round(value, 5)] for text, value in top]})
+    return out
 
 
 def render_token_prompts(tokenizer, conversations, options, max_model_len):
@@ -104,6 +122,7 @@ class WorkerEngine:
         from vllm import LLM
         self.options = validate_engine_options(options)
         self.request_counter = 0
+        self._pieces = {}
         engine = dict(self.options)
         if chat_format.is_harmony_checkpoint(checkpoint):
             engine.pop('language_model_only')   # a multimodal-model option; gpt-oss is text only
@@ -119,9 +138,16 @@ class WorkerEngine:
                          'checkpoint': checkpoint, 'engine_options': self.options,
                          'eos_token_ids': sorted(self.eos_ids)}
 
+    def _piece(self, token):
+        if token not in self._pieces:
+            self._pieces[token] = self.tokenizer.decode([token], skip_special_tokens=False)
+        return self._pieces[token]
+
     def _sample(self, prompts, max_tokens, options, stop_ids, structured):
         """One vLLM pass with the next session seeds; returns (completions, seeds, seconds)."""
         from vllm import SamplingParams
+        if options.get('logprobs'):
+            structured = {**structured, 'logprobs': options['logprobs']}
         # Identical self-interaction prompts still need independent samples.
         # The counter persists within this model session, not across process resume.
         seeds = [self.options['seed'] + self.request_counter + i for i in range(len(prompts))]
@@ -139,7 +165,8 @@ class WorkerEngine:
         return [output.outputs[0] for output in outputs], seeds, duration
 
     def generate_batch(self, conversations, options):
-        options={'presence_penalty':0.0, 'json_schema':None, 'assistant_prefix':None, 'thinking_budget':None, **options}
+        options={'presence_penalty':0.0, 'json_schema':None, 'assistant_prefix':None, 'thinking_budget':None,
+                 'logprobs':None, **options}
         if set(options) != SESSION_OPTIONS:
             raise ValueError('Generation options do not match the session protocol')
         thinking = options['enable_thinking']
@@ -149,6 +176,8 @@ class WorkerEngine:
             raise ValueError('max_new_tokens must be positive')
         if budget is not None and (not thinking or budget <= 0 or options['json_schema'] is not None):
             raise ValueError('thinking_budget needs thinking on, a positive budget and no json_schema')
+        if options['logprobs'] is not None and (thinking or budget is not None or prefix_given(options)):
+            raise ValueError('logprobs is for replies without reasoning, prefill or a thinking budget')
         # Render exactly once using the checkpoint tokenizer. Passing token IDs to
         # vLLM.generate avoids a second processor/template changing tool markup.
         prompts = render_token_prompts(self.tokenizer, conversations, options, self.options['max_model_len'])
@@ -171,6 +200,9 @@ class WorkerEngine:
             if prefix:
                 result['raw_text'] = prefix + result['raw_text']
                 result['text'] = final_text(result['raw_text'], thinking)
+            if options['logprobs']:
+                # The model's own distribution: vLLM reports log-probabilities before temperature and penalties.
+                result['top_logprobs'] = top_logprobs(completion.token_ids, completion.logprobs, self.eos_ids, self._piece)
             result['generation_seed'] = seed
             results.append(result)
         return results

@@ -33,6 +33,10 @@ if [ ! -f $M/envs ]; then       # steps 1-3 of setup_oct_loop_pod.sh
   /workspace/venv-vllm/bin/python -m ensurepip -q 2>/dev/null || true
   VIRTUAL_ENV=/workspace/venv-vllm uv pip install -q -U uv
   /workspace/venv-vllm/bin/uv pip install --python /workspace/venv-vllm/bin/python -q vllm==0.30.0 --torch-backend=cu130
+  # vLLM's kernels (FlashInfer) are compiled with the image's CUDA toolkit in /usr/local/cuda. From nvidia-cuda-nvcc 13.5 the
+  # package puts its own nvcc in the environment's bin, which the drivers have first on PATH; FlashInfer then takes it, and
+  # it does not match the toolkit headers, so the engine fails to start (2026-12-10). Without it the image's toolkit is used.
+  rm -f /workspace/venv-vllm/bin/nvcc
   /workspace/venv-vllm/bin/python -c "import vllm, torch; assert vllm.__version__ == '0.30.0' and torch.version.cuda.startswith('13'), (vllm.__version__, torch.version.cuda); print('vllm', vllm.__version__, 'torch', torch.__version__)"
   done_ envs
 fi

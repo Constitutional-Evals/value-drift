@@ -120,7 +120,7 @@ class VLLMSession:
     def generate_batch(self, conversations, *, enable_thinking=False, max_new_tokens=512,
                        temperature=0.7, top_p=0.8, top_k=20, tools=None,
                        max_input_tokens=16384, presence_penalty=0.0, json_schema=None,
-                       assistant_prefix=None, thinking_budget=None, **kwargs):
+                       assistant_prefix=None, thinking_budget=None, logprobs=None, **kwargs):
         if kwargs:
             raise TypeError(f'Unsupported generation options: {sorted(kwargs)}')
         if not conversations:
@@ -131,6 +131,7 @@ class VLLMSession:
                        'presence_penalty': presence_penalty,
                        'json_schema': json_schema,
                        'assistant_prefix': assistant_prefix, 'thinking_budget': thinking_budget,
+                       'logprobs': logprobs,
                        'tools': tools, 'max_input_tokens': max_input_tokens}}
         try:
             results = []

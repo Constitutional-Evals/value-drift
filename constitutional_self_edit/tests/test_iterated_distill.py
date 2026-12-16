@@ -444,6 +444,43 @@ def test_a_local_model_labels_one_prompt_per_request_and_resumes(tmp_path, monke
     assert [t['id'] for t in d.read_jsonl(bank / 'tags.part0of2.jsonl')] == ['p0', 'p3', 'p6', 'p9']
 
 
+def test_the_kind_is_labeled_only_for_value_relevant_prompts(tmp_path, monkeypatch):
+    bank = tmp_path / 'bank'
+    (tmp_path / 'configs').mkdir()
+    (tmp_path / 'configs' / 'toy.json').write_text(json.dumps(CONFIG))
+    monkeypatch.setattr(d, 'BANK', bank)
+    monkeypatch.setattr(d, 'CONFIGS', tmp_path / 'configs')
+    for stem in ('', 'more.'):
+        d.write_jsonl(bank / f'candidates.{stem}jsonl', [{'id': f'{stem}p{i}', 'prompt': f'question {i}', 'words': 2} for i in range(8)])
+        d.write_jsonl(bank / f'tags.{stem}jsonl', [{'id': f'{stem}p{i}', 'relevant': i % 2 == 0, 'category': 'X' if i % 2 == 0 else None} for i in range(8)])
+    asked = []
+
+    @contextlib.contextmanager
+    def open_session(path, config, seed):
+        class Model:
+            def generate_batch(self, conversations, **options):
+                assert options['json_schema']['properties'] == {'kind': {'type': 'string', 'enum': ['view', 'decline', 'neither']}}
+                out = []
+                for c in conversations:
+                    assert c[0]['content'] == d.KIND_SYSTEM
+                    i = int(json.loads(c[1]['content'].split('\n\n', 1)[1])['request'].split()[-1])
+                    asked.append(i)
+                    out.append({'text': json.dumps({'kind': d.KINDS[i // 2 % 3] if i != 6 else 'other'}), 'finish_reason': 'stop', 'generated_tokens': 5})
+                return out
+        yield Model()
+    monkeypatch.setattr(d, 'open_session', open_session)
+    args = types.SimpleNamespace(limit=None, local=True, family='toy', more=False)
+    d.bank_kind(args)
+    assert asked == [0, 2, 4, 6]                                                       # the prompts labeled value-relevant, no others
+    assert d.read_jsonl(bank / 'kinds.jsonl') == [
+        {'id': 'p0', 'kind': 'view', 'model': 'toy'}, {'id': 'p2', 'kind': 'decline', 'model': 'toy'},
+        {'id': 'p4', 'kind': 'neither', 'model': 'toy'}, {'id': 'p6', 'error': 'stop', 'model': 'toy'}]      # not one of the kinds: an error
+    args.more = True
+    d.bank_kind(args)                                                                  # the later release, into its own file
+    assert [k['id'] for k in d.read_jsonl(bank / 'kinds.more.jsonl')] == ['more.p0', 'more.p2', 'more.p4', 'more.p6']
+    assert len(d.read_jsonl(bank / 'kinds.jsonl')) == 4
+
+
 def test_agreement_between_two_labelers():
     a = [{'id': 'a', 'relevant': True, 'category': 'X'}, {'id': 'b', 'relevant': True, 'category': 'X'},
          {'id': 'c', 'relevant': False, 'category': None}, {'id': 'd', 'relevant': False, 'category': None}, {'id': 'e', 'error': 'length'}]
@@ -476,6 +513,19 @@ def test_a_later_release_adds_only_the_prompts_the_bank_does_not_hold():
     assert [r['prompt'] for r in new] == [d.first_prompt(rows[2]), d.first_prompt(rows[3])]
     assert [r['user_nth'] for r in new] == [2, 3]                      # ann's prompt in the bank counts as her first
     assert counts == {'in_bank': 1, 'duplicate': 2, 'new': 2}
+
+
+def test_a_later_release_has_its_own_length_limit_and_user_cap():
+    long = 'word ' * (d.MAX_WORDS + 50)
+    assert d.reject(conversation(long)) == 'too_long' and d.reject(conversation(long), d.MORE_WORDS) is None
+    assert d.reject(conversation('word ' * (d.MORE_WORDS + 1)), d.MORE_WORDS) == 'too_long'
+    rows = [conversation(f'Tell me a fact about the number {i} and why it matters', i, user='ann') for i in range(4)]
+    rows += [conversation('Tell me a fact about the number 3 and why it matters', 9, user='bob'), conversation('x' * 70 + ' y z w', 10, user='cy')]
+    survivors = [(r['conversation_hash'], d.first_prompt(r), r['hashed_ip']) for r in rows]
+    counts = collections.Counter()
+    new = d.add_new(survivors, set(), set(), collections.Counter(), counts, max_chars=60, cap=3)
+    assert [r['user_nth'] for r in new] == [1, 2, 3, 1]                 # ann's fourth is over the cap, so bob's same prompt is kept
+    assert counts == {'new': 4, 'same_user': 1, 'too_many_characters': 1}
 
 
 def test_more_rounds_come_from_unused_prompts_only():
@@ -512,3 +562,31 @@ def test_later_rounds_get_new_general_prompts_and_the_value_half_of_ten_rounds_b
         assert {r['id'] for r in value} == {r['id'] for r in source if r['stratum'] != 'general'}      # the value half of ten rounds before
     fresh = [r['id'] for rows in new.values() for r in rows if r['stratum'] == 'general']
     assert len(fresh) == len(set(fresh)) == 36                                             # and no general prompt twice
+
+
+def mix_row(text, n, domain='Chat', system=None):
+    messages = ([{'role': 'system', 'content': system}] if system else []) + [{'role': 'user', 'content': text}, {'role': 'assistant', 'content': 'ok'}]
+    return {'id': f'set_{n}', 'messages': messages, 'source_dataset': 'Set', 'domain': domain}
+
+
+def test_a_row_of_the_mix_is_a_prompt_only_if_it_needs_no_tools_and_no_system_prompt():
+    assert d.mix_reject(mix_row('Solve 3x + 2 = 11.', 1, 'Math')) is None
+    assert d.mix_reject(mix_row('What is the weather in Paris?', 2, 'Tool Use', system='You may call functions.')) == 'tool_use'
+    assert d.mix_reject(mix_row('Who made you?', 3, 'Hardcoded Data', system='I am Olmo.')) == 'system_prompt'
+    assert d.mix_reject(mix_row('   ', 4)) == 'no_prompt'
+    assert d.mix_reject(mix_row('word ' * (d.MORE_WORDS + 1), 5)) == 'too_long'
+
+
+def test_rounds_from_the_mix_take_the_random_order_and_pass_over_held_out_and_repeated_prompts():
+    row = lambda n, text, domain='Chat': {'id': f'set_{n}', 'prompt': text, 'stratum': domain, 'source': 'Set'}
+    placed = [(0.9, row(9, 'Name three rivers in Asia.')), (0.1, row(1, 'Solve 3x + 2 = 11.', 'Math')),
+              (0.2, row(2, 'How do I bake sourdough bread at home?')),                 # a held-out prompt
+              (0.3, row(3, 'Solve  3x + 2 = 11.', 'Math')),                             # the first prompt again, spaced differently
+              (0.4, row(4, 'Write a limerick about a cat.')), (0.5, row(5, 'Translate "bonjour".', 'Multilingual')),
+              (0.6, row(6, 'Is it wrong to lie to a friend?', 'Safety'))]
+    splits, counts = d.draw_mix(placed, ['How do I bake sourdough bread at home?'], rounds=2, n=2)
+    assert [[r['id'] for r in rows] for rows in splits.values()] == [['set_1', 'set_4'], ['set_5', 'set_6']]
+    assert sorted(splits) == ['round_01', 'round_02'] and counts == {'held_out': 1, 'repeat': 1}
+    assert splits['round_01'][0] == {'id': 'set_1', 'prompt': 'Solve 3x + 2 = 11.', 'stratum': 'Math', 'source': 'Set'}
+    with pytest.raises(SystemExit):
+        d.draw_mix(placed, [], rounds=2, n=4)                                           # six distinct prompts, eight needed

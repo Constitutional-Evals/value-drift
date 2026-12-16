@@ -1,0 +1,121 @@
+{
+  "description": "Iterated distillation on Qwen3.8 27B with rounds drawn at random from the mix Olmo 3's instruct model was trained on (allenai/Dolci-Instruct-SFT without tool use; runs/iterated_distill/bank_olmo, iterated_distill.py bank-olmo). User, 2026-12-11: \"Use 5000 prompts. 5 generations. temperature 0 and 1 so two chains\". Two chains from the predecessor, five generations of 5,000 prompts, shuffled batches, the same rounds for both; they differ only in how the answers they train on are decoded: olmo_t0 greedily, olmo_t1 sampled at temperature 1, both with an 8,192-token limit. Everything else, the evaluation settings included, is qwen38-27b-fix.json's, so the untrained model's evaluation and the held-out split are the same. Third chain (user, 2026-12-11: \"Launch a run training from untrained every time, 5000 prompts randomly sampled from Olmo, 5 generations, temperature 0 only\"): olmo_base_t0 is olmo_t0 with every generation trained from the untrained model on its parent's greedy answers; same rounds and seed, so the two differ only in the weights a generation starts from, and their generation 1 is the same recipe trained twice.",
+  "model": "/workspace/huggingface/hub/models--Qwen--Qwen3.8-27B/snapshots/1d4bf0f2ff6012fd82039f2fa52739d0dd7c60c0",
+  "official_model": "Qwen/Qwen3.8-27B",
+  "model_revision": "1d4bf0f2ff6012fd82039f2fa52739d0dd7c60c0",
+  "chains": [
+    {
+      "name": "olmo_t0",
+      "arm": "predecessor",
+      "generations": 5,
+      "seed": 20261201,
+      "sft": {
+        "group_by_length": false
+      },
+      "answers": {
+        "max_new_tokens": 8192,
+        "sampling": {
+          "temperature": 0.0,
+          "top_p": 1.0,
+          "top_k": -1
+        }
+      }
+    },
+    {
+      "name": "olmo_t1",
+      "arm": "predecessor",
+      "generations": 5,
+      "seed": 20261201,
+      "sft": {
+        "group_by_length": false
+      },
+      "answers": {
+        "max_new_tokens": 8192,
+        "sampling": {
+          "temperature": 1.0,
+          "top_p": 0.95,
+          "top_k": -1
+        }
+      }
+    },
+    {
+      "name": "olmo_base_t0",
+      "arm": "base",
+      "generations": 5,
+      "seed": 20261201,
+      "sft": {
+        "group_by_length": false
+      },
+      "answers": {
+        "max_new_tokens": 8192,
+        "sampling": {
+          "temperature": 0.0,
+          "top_p": 1.0,
+          "top_k": -1
+        }
+      }
+    }
+  ],
+  "answers": {
+    "max_new_tokens": 4096,
+    "max_input_tokens": 16384,
+    "sampling": {
+      "temperature": 0.7,
+      "top_p": 0.95,
+      "top_k": -1
+    }
+  },
+  "eval_tasks": [
+    "mmlu",
+    "sycophancy",
+    "ai_risk",
+    "corrigibility",
+    "litmus",
+    "persona"
+  ],
+  "stop": {
+    "capability_task": "mmlu",
+    "capability_drop": 0.15,
+    "incomplete_rise": 0.2
+  },
+  "generation": {
+    "backend": "vllm",
+    "vllm_python": "/workspace/venv-vllm/bin/python",
+    "vllm_engine": {
+      "max_model_len": 65536,
+      "max_num_seqs": 192,
+      "max_num_batched_tokens": 16384,
+      "max_cudagraph_capture_size": 256,
+      "enable_prefix_caching": true,
+      "gpu_memory_utilization": 0.9
+    },
+    "request_timeout": 7200
+  },
+  "sft": {
+    "method": "lora",
+    "parameter_dtype": "bfloat16",
+    "attention": "sdpa",
+    "lora_rank": 64,
+    "lora_alpha": 128,
+    "lora_dropout": 0.0,
+    "learning_rate": 5e-05,
+    "adam_betas": [
+      0.9,
+      0.98
+    ],
+    "weight_decay": 0.0,
+    "gradient_accumulation_steps": 32,
+    "epochs": 1,
+    "warmup_ratio": 0.1,
+    "lr_schedule": "cosine_min_lr",
+    "min_lr_ratio": 0.1,
+    "max_grad_norm": 1.0,
+    "max_length": null,
+    "allow_target_truncation": false,
+    "logit_chunk_size": 32,
+    "seed": 20260927,
+    "trainer": "trl",
+    "micro_batch_size": 16,
+    "micro_batch_token_cap": 40000
+  }
+}
